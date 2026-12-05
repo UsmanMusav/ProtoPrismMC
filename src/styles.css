@@ -338,6 +338,14 @@ select option { background: #161a21; }
 /* ---------- Моды ---------- */
 .mods-toolbar { display: grid; grid-template-columns: 1fr 160px 180px auto; gap: 10px; margin-bottom: 18px; }
 .mods-layout { display: grid; grid-template-columns: 1fr 340px; gap: 18px; align-items: start; }
+.mods-hint {
+  margin: -8px 0 14px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  background: rgba(251, 191, 36, 0.08);
+  color: #f3d9a1;
+}
 .mods-results { display: flex; flex-direction: column; gap: 10px; }
 .mod-card {
   display: grid; grid-template-columns: 52px 1fr auto; gap: 14px;

@@ -342,10 +342,11 @@ function renderInstances() {
     </div>
   `).join('');
 
-  const previous = state.modsInstanceId;
   select.innerHTML = state.instances.map((i) => `<option value="${escapeHtml(i.id)}">${escapeHtml(i.name)} (${escapeHtml(i.version)})</option>`).join('');
-  state.modsInstanceId = selectedInstanceId() || previous || (state.instances[0] && state.instances[0].id);
+  const known = state.instances.some((i) => i.id === state.modsInstanceId);
+  if (!known) state.modsInstanceId = selectedInstanceId();
   if (state.modsInstanceId) select.value = state.modsInstanceId;
+  renderModsHint();
 
   wireInstanceButtons();
   renderHero();
@@ -596,11 +597,25 @@ $('#btn-clear-log').addEventListener('click', () => ($('#console').textContent =
 
 $('#mods-instance').addEventListener('change', (e) => {
   state.modsInstanceId = e.target.value;
+  renderModsHint();
   refreshInstalledMods();
 });
 
 function currentModsInstance() {
   return state.instances.find((i) => i.id === state.modsInstanceId) || null;
+}
+
+/** Подсказка, если в выбранной сборке моды не загрузятся. */
+function renderModsHint() {
+  const hint = $('#mods-hint');
+  if (!hint) return;
+  const instance = currentModsInstance();
+  if (instance && instance.loader === 'vanilla') {
+    hint.textContent = 'В ванильной сборке моды не загрузятся: выберите сборку с Fabric/Forge или создайте её на странице «Сборки».';
+    hint.hidden = false;
+  } else {
+    hint.hidden = true;
+  }
 }
 
 async function searchMods(query) {
