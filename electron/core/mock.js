@@ -221,8 +221,9 @@ function createMock() {
 
 module.exports = { createMock };
 
-// Для прямого подключения в браузере: window.MatronixMock = createMock()
+// В браузере (npm run preview) мост создаётся сразу; в Electron он уже есть из preload.
 if (typeof window !== 'undefined') {
   window.MatronixMock = createMock;
+  if (!window.matronix) window.matronix = createMock();
 }
 

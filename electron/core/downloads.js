@@ -12,7 +12,7 @@ const zlib = require('zlib');
 const { pipeline } = require('stream/promises');
 const AdmZip = require('adm-zip');
 
-const { readJson, writeJson, fileExists, download, downloadVerified, runPool, sha1File } = require('./util');
+const { readJson, writeJson, fileExists, download, downloadVerified, runPool } = require('./util');
 const { rulesAllow, osName } = require('./rules');
 
 function libraryPath(lib) {
@@ -49,6 +49,9 @@ function downloadInfo(lib, platform = process.platform) {
   }
   if (downloads.artifact && rulesAllow(lib.rules)) {
     return { kind: 'library', ...downloads.artifact, library: lib };
+  }
+  if (!Object.keys(downloads).length && !lib.natives && rulesAllow(lib.rules) && libraryPath(lib)) {
+    return { kind: 'library', library: lib, url: mavenUrl(lib), path: libraryPath(lib) };
   }
   return null;
 }
@@ -89,7 +92,8 @@ function mavenKey(name) {
 }
 
 class Downloads {
-  constructor({ cacheDir, assetsDir, librariesDir, platform = process.platform, fetchImpl = fetch, concurrency = 8 }) {
+  constructor({ cacheDir, assetsDir, librariesDir, platform = process.platform, fetchImpl = fetch, concurrency = 8, resourcesBase = 'https://resources.download.minecraft.net' }) {
+    this.resourcesBase = resourcesBase.replace(/\/+$/, '');
     this.cacheDir = cacheDir;
     this.assetsDir = assetsDir;
     this.librariesDir = librariesDir;
@@ -141,15 +145,17 @@ class Downloads {
     const seen = new Set();
     for (const lib of libraries) {
       if (!rulesAllow(lib.rules, { osName: osName(this.platform) })) continue;
-      const info = downloadInfo(lib, this.platform);
-      if (!info) continue;
+      // Библиотеки конструкторов (Forge, Fabric) часто без downloads —
+      // тогда путь и URL собираются из maven-координат.
+      const info = downloadInfo(lib, this.platform) || {};
       const rel = info.path || libraryPath(lib);
       if (!rel) continue;
       const url = info.url || mavenUrl(lib);
-      const key = `${info.kind}:${rel}`;
+      const kind = info.kind || 'library';
+      const key = `${kind}:${rel}`;
       if (seen.has(key) || !url) continue;
       seen.add(key);
-      if (info.kind === 'native') {
+      if (kind === 'native') {
         plan.natives.push({
           url,
           sha1: info.sha1,
@@ -297,7 +303,7 @@ class Downloads {
 
     let lastReport = 0;
     const result = await runPool(pending, concurrency, async (obj) => {
-      const url = `https://resources.download.minecraft.net/${obj.hash.slice(0, 2)}/${obj.hash}`;
+      const url = `${this.resourcesBase}/${obj.hash.slice(0, 2)}/${obj.hash}`;
       await downloadVerified(url, obj.dest, obj.hash, { signal });
     }, (p) => {
       finished = total - pending.length + p.done;
@@ -329,30 +335,63 @@ class Downloads {
   }
 
   /**
-   * Java-манифест: скачивает JRE нужной версии (Windows x64 — .zip; Linux — .tar.gz).
-   * Возвращает путь к java/javaw.
+   * Скачивание JRE нужной мажорной версии из официального java-runtime Mojang.
+   * Манифест содержит список файлов (без архивов), поэтому распаковка не нужна.
+   * @returns {Promise<string>} путь к java/javaw
    */
   async ensureJava(javaMajor, { runtimeDir, onProgress = () => {}, signal = null } = {}) {
-    const platform = this.platform;
-    const arch = process.arch === 'x64' ? 'x64' : process.arch === 'arm64' ? 'aarch64' : 'x86';
-    const osKey = platform === 'win32' ? 'windows' : platform === 'darwin' ? 'mac-os' : 'linux';
-    const exe = platform === 'win32' ? 'java.exe' : 'java';
+    const major = String(javaMajor || '8');
+    const platformKey = javaPlatformKey(this.platform, process.arch);
+    const exe = this.platform === 'win32' ? 'java.exe' : 'java';
 
-    const manifestUrl = 'https://launchermeta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json';
-    const res = await this.fetchImpl(manifestUrl, { headers: { 'User-Agent': 'MatronixLauncher/2.0' } });
-    if (!res.ok) throw new Error(`Не удалось получить список Java (HTTP ${res.status})`);
-    const data = await res.json();
-    const family = data[osKey];
-    if (!family) throw new Error(`Нет Java для платформы ${osKey}`);
-    const available = family[`java-runtime-gamma`] || family[`jre-legacy`] || Object.values(family)[0];
-    const candidate = (available || []).find((c) => String(c.version && c.version.name).includes(javaMajor)) || (available || [])[0];
-    if (!candidate || !candidate.manifest) throw new Error(`Нет сборки Java ${javaMajor} для ${osKey}/${arch}`);
-    const key = `${osKey}-${arch}-${javaMajor}`;
+    const MANIFEST_URLS = [
+      'https://launchermeta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json',
+      'https://piston-meta.mojang.com/v1/products/java-runtime/2ec0cc96c44e5a76b9c8b7c39df7210883d12871/all.json'
+    ];
+
+    let data = null;
+    let lastError = null;
+    for (const url of MANIFEST_URLS) {
+      try {
+        const res = await this.fetchImpl(url, { headers: { 'User-Agent': 'MatronixLauncher/2.0' } });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        data = await res.json();
+        break;
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    if (!data) {
+      throw new Error(`Не удалось получить список Java: ${lastError ? lastError.message : 'нет сети'}. Укажите путь к Java в настройках.`);
+    }
+
+    const family = data[platformKey];
+    if (!family) throw new Error(`Нет сборок Java для платформы ${platformKey}`);
+
+    // Ищем сборку нужной мажорной версии во всех семействах (gamma/delta/legacy...).
+    const candidates = [];
+    for (const [runtimeName, entries] of Object.entries(family)) {
+      for (const entry of entries || []) {
+        if (!entry.manifest) continue;
+        candidates.push({ runtimeName, entry, version: entry.version && entry.version.name });
+      }
+    }
+    const exact = candidates.filter((c) => String(c.version || '').startsWith(`${major}.`) || String(c.version || '').includes(`+${major}`));
+    const preferred = exact.find((c) => c.runtimeName === 'java-runtime-gamma')
+      || exact.find((c) => c.runtimeName === 'java-runtime-delta')
+      || exact[0]
+      || candidates[0];
+    if (!preferred) throw new Error(`Не найдена Java ${major} для ${platformKey}`);
+
+    const key = `${platformKey}-java${major}-${preferred.version}`.replace(/[^a-zA-Z0-9._-]/g, '_');
     const targetDir = path.join(runtimeDir, key);
     const exePath = path.join(targetDir, 'bin', exe);
     if (await fileExists(exePath)) return exePath;
 
-    const manifestRes = await this.fetchImpl(candidate.manifest.url, { headers: { 'User-Agent': 'MatronixLauncher/2.0' } });
+    onProgress({ phase: 'java', done: 0, total: 1, message: `Java ${preferred.version}` });
+    const manifestRes = await this.fetchImpl(preferred.entry.manifest.url, {
+      headers: { 'User-Agent': 'MatronixLauncher/2.0' }
+    });
     if (!manifestRes.ok) throw new Error(`HTTP ${manifestRes.status} при загрузке Java-манифеста`);
     const runtime = await manifestRes.json();
     const files = runtime.files || {};
@@ -361,30 +400,43 @@ class Downloads {
     const errors = await runPool(entries, 6, async ([rel, file]) => {
       const dest = safeJoin(targetDir, rel);
       if (file.downloads && file.downloads.raw) {
-        await downloadVerified(file.downloads.raw.url, dest, file.downloads.raw.sha1, { signal });
+        await downloadVerified(file.downloads.raw.url, dest, file.downloads.raw.sha1, { signal, retries: 3 });
       }
-      if (file.executable && platform !== 'win32') {
+      if (file.executable && file.executable === true && this.platform !== 'win32') {
         await fsp.chmod(dest, 0o755).catch(() => {});
       }
     }, (p) => {
       done = p.done;
-      onProgress({ phase: 'java', done, total: entries.length });
+      onProgress({ phase: 'java', done, total: entries.length, message: `Java ${preferred.version}` });
     });
     if (errors.errors.length) {
       throw new Error(`Ошибка загрузки Java: ${errors.errors[0].error.message}`);
     }
     if (!(await fileExists(exePath))) {
-      // Иногда бинарник называется "java" внутри bin.
-      const alt = path.join(targetDir, 'bin', platform === 'win32' ? 'java.exe' : 'java');
-      if (await fileExists(alt)) return alt;
-      throw new Error('Java скачана, но исполняемый файл не найден');
+      throw new Error('Java скачана, но исполняемый файл не найден. Укажите путь к Java в настройках.');
     }
+    onProgress({ phase: 'java', done: entries.length, total: entries.length, message: `Java ${preferred.version} готова` });
     return exePath;
   }
+
+}
+
+/** Ключ платформы в java-runtime/all.json. */
+function javaPlatformKey(platform = process.platform, arch = process.arch) {
+  if (platform === 'win32') {
+    if (arch === 'ia32') return 'windows-x86';
+    if (arch === 'arm64') return 'windows-arm64';
+    return 'windows-x64';
+  }
+  if (platform === 'darwin') return arch === 'arm64' ? 'mac-os-arm64' : 'mac-os';
+  if (arch === 'ia32') return 'linux-i386';
+  if (arch === 'arm64') return 'linux-arm64';
+  return 'linux';
 }
 
 module.exports = {
   Downloads,
+  javaPlatformKey,
   libraryPath,
   mavenUrl,
   downloadInfo,

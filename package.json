@@ -10,12 +10,13 @@
     "start": "electron .",
     "dev": "electron . --dev",
     "preview": "node scripts/preview-server.js",
-    "test": "node --test tests/",
+    "test": "node --test tests/*.test.js",
     "pack": "electron-builder --dir",
     "dist": "electron-builder",
     "dist:win": "electron-builder --win --x64",
     "dist:linux": "electron-builder --linux",
-    "dist:mac": "electron-builder --mac"
+    "dist:mac": "electron-builder --mac",
+    "test:ui": "node scripts/smoke-ui.js"
   },
   "dependencies": {
     "adm-zip": "^0.5.18"

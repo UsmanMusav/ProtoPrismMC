@@ -77,7 +77,7 @@ class Mods {
         downloads: hit.downloads,
         follows: hit.follows,
         categories: hit.categories || [],
-        loaders: hit.categories && hit.loaders ? hit.loaders : hit.categories || [],
+        loaders: hit.loaders || hit.categories || [],
         gameVersions: hit.versions || [],
         url: `https://modrinth.com/${hit.project_type || 'mod'}/${hit.slug}`
       }))

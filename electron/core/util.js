@@ -108,10 +108,32 @@ async function download(url, dest, opts = {}) {
 
       await new Promise((resolve, reject) => {
         const body = res.body;
+        out.on('finish', resolve);
+        out.on('error', reject);
+
+        // Тело может быть web-стримом (обычный случай Node 18+) или
+        // асинхронным итератором — поддерживаем оба варианта.
+        if (body && typeof body[Symbol.asyncIterator] === 'function' && typeof body.getReader !== 'function') {
+          (async () => {
+            let lastTick = 0;
+            for await (const chunk of body) {
+              const value = Buffer.from(chunk);
+              received += value.length;
+              const now = Date.now();
+              if (now - lastTick > 100 || received === total) {
+                lastTick = now;
+                onProgress({ received, total, url });
+              }
+              if (!out.write(value)) await new Promise((r) => out.once('drain', r));
+            }
+            out.end();
+          })().catch(reject);
+          return;
+        }
+
         if (!body || typeof body.getReader !== 'function') {
-          // Node < 18 или пустое тело
+          // Пустое тело (например, 204) — создаём пустой файл.
           out.end(Buffer.alloc(0));
-          out.on('finish', resolve);
           return;
         }
         let lastTick = 0;
@@ -135,8 +157,6 @@ async function download(url, dest, opts = {}) {
             }
           }).catch(reject);
         };
-        out.on('finish', resolve);
-        out.on('error', reject);
         pump();
       });
 

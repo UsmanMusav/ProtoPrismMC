@@ -11,6 +11,7 @@ const path = require('path');
 const AdmZip = require('adm-zip');
 
 const { writeJson, fileExists, download, runPool } = require('./util');
+const { safeJoin } = require('./downloads');
 
 const ENDPOINTS = {
   fabric: {
@@ -46,10 +47,11 @@ async function getJson(fetchImpl, url, headers = {}) {
 }
 
 class Loaders {
-  constructor({ cacheDir, librariesDir, fetchImpl = fetch }) {
+  constructor({ cacheDir, librariesDir, fetchImpl = fetch, downloadImpl = download }) {
     this.cacheDir = cacheDir;
     this.librariesDir = librariesDir;
     this.fetchImpl = fetchImpl;
+    this.download = downloadImpl;
     this.versionsDir = path.join(cacheDir, 'versions');
   }
 
@@ -172,7 +174,7 @@ class Loaders {
     const jarPath = path.join(this.cacheDir, 'loaders', `forge-${full}-installer.jar`);
     const url = `${ENDPOINTS.forge.maven}net/minecraftforge/forge/${full}/forge-${full}-installer.jar`;
     onProgress({ phase: 'forge-installer', done: 0, total: 1, name: full });
-    await download(url, jarPath, { signal });
+    await this.download(url, jarPath, { signal });
 
     let zip;
     try {
@@ -222,18 +224,16 @@ class Loaders {
         dest: path.join(this.librariesDir, rel),
         size: lib.size
       };
-      processorFiles.push(entry);
+      if (!processorFiles.some((f) => f.dest === entry.dest)) processorFiles.push(entry);
     }
 
     let done = 0;
     onProgress({ phase: 'forge-libraries', done: 0, total: processorFiles.length });
     const result = await runPool(processorFiles, 6, async (file) => {
+      // Уже распакованный из installer'а артефакт повторно не качаем.
+      if (await fileExists(file.dest)) return;
       if (file.size === 0) return; // пустышка, создаётся процессорами
-      if (await fileExists(file.dest)) {
-        const size = (await fsp.stat(file.dest)).size;
-        if (!file.size || size === file.size) return;
-      }
-      await download(file.url, file.dest, { signal });
+      await this.download(file.url, file.dest, { signal });
     }, (p) => {
       done = p.done;
       onProgress({ phase: 'forge-libraries', done, total: processorFiles.length });
@@ -281,7 +281,7 @@ class Loaders {
     const jarPath = path.join(this.cacheDir, 'loaders', `neoforge-${full}-installer.jar`);
     const url = `${ENDPOINTS.neoforge.maven}net/neoforged/neoforge/${full}/neoforge-${full}-installer.jar`;
     opts.onProgress && opts.onProgress({ phase: 'neoforge-installer', done: 0, total: 1, name: full });
-    await download(url, jarPath, { signal: opts.signal });
+    await this.download(url, jarPath, { signal: opts.signal });
     const zip = new AdmZip(jarPath);
     const installProfileRaw = zip.getEntry('install_profile.json');
     if (!installProfileRaw) throw new InstallError('В installer NeoForge нет install_profile.json');

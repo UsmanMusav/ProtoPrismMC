@@ -422,7 +422,8 @@ function openEditInstance(id) {
   if (name === null) return;
   const maxMem = window.prompt('Максимум ОЗУ (например 4G)', instance.memory ? instance.memory.max : '4G');
   if (maxMem === null) return;
-  call(api.instances.update(id, { name, memory: { max: maxMem } }))
+  const memory = { ...(instance.memory || {}), max: maxMem };
+  call(api.instances.update(id, { name, memory }))
     .then(() => loadInstances().then(() => toast('Сборка обновлена', 'success')))
     .catch((err) => toast(err.message, 'error'));
 }

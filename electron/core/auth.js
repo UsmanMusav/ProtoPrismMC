@@ -6,7 +6,7 @@
  */
 const crypto = require('crypto');
 const path = require('path');
-const { readJson, writeJson, fileExists } = require('./util');
+const { readJson, writeJson } = require('./util');
 
 const ELYBY = {
   id: 'elyby',
@@ -62,7 +62,6 @@ class AuthManager {
       /* создадим новый */
     }
     const token = crypto.randomBytes(16).toString('hex');
-    await writeJson(path.join(this.dataDir, '.keep.json'), {});
     await require('fs').promises.mkdir(this.dataDir, { recursive: true });
     await require('fs').promises.writeFile(this.tokenFile, token, { mode: 0o600 });
     return token;

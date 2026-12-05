@@ -300,14 +300,9 @@
 
   <div class="toast" id="toast" hidden></div>
 
-  <!-- В демо-режиме (браузерный предпросмотр) подключается mock-бэкенд и
-       сразу создаёт window.matronix; в Electron этот файл безвреден. -->
+  <!-- В браузерном предпросмотре этот файл создаёт демо-бэкенд window.matronix;
+       в Electron он безвреден (мост уже приходит из preload.js). -->
   <script src="../electron/core/mock.js"></script>
-  <script>
-    if (!window.matronix && typeof window.MatronixMock === 'function') {
-      window.matronix = window.MatronixMock();
-    }
-  </script>
   <script src="renderer.js"></script>
 </body>
 </html>
