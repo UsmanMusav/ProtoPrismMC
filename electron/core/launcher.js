@@ -33,7 +33,7 @@ function mcAtMost(version, limit) {
 }
 
 class Launcher {
-  constructor({ dirs, fetchImpl = fetch, spawnImpl = nodeSpawn }) {
+  constructor({ dirs, fetchImpl = fetch, spawnImpl = nodeSpawn, resourcesBase }) {
     this.dirs = dirs;
     this.fetchImpl = fetchImpl;
     this.spawnImpl = spawnImpl;
@@ -42,7 +42,8 @@ class Launcher {
       cacheDir: dirs.cache,
       assetsDir: dirs.assets,
       librariesDir: dirs.libraries,
-      fetchImpl
+      fetchImpl,
+      ...(resourcesBase ? { resourcesBase } : {})
     });
     this.process = null;
   }
@@ -197,12 +198,21 @@ class Launcher {
     }
 
     const jvm = buildJvmArgs(profile, tokens, { osName: osName() });
-    // log4j-патчи и корректная библиотечная директория
-    const extraJvm = ['-Dminecraft.launcher.brand=MatronixLauncher', '-Dminecraft.launcher.version=2.0'];
-    if (!extraJvm.some((a) => a.startsWith('-Dlog4j2.formatMsgNoLookups'))) extraJvm.push('-Dlog4j2.formatMsgNoLookups=true');
-    if (!extraJvm.some((a) => a.startsWith('-Djava.library.path'))) extraJvm.push(`-Djava.library.path=${ensured.nativesDir}`);
-    if (!extraJvm.some((a) => a.startsWith('-Dminecraft.client.jar'))) extraJvm.push(`-Dminecraft.client.jar=${clientJar}`);
-    if (profile._forge) extraJvm.push(`-DignoreList=${[profile.jar || profile.inheritsFrom, 'client'].join(',')}`);
+    // System properties (-D...) из профиля не дублируем: берём первый вариант.
+    const propKeys = new Set(jvm.map((a) => (a.startsWith('-D') ? a.split('=')[0] : null)).filter(Boolean));
+    const extraJvm = [];
+    const addProp = (arg) => {
+      const key = arg.split('=')[0];
+      if (propKeys.has(key)) return;
+      propKeys.add(key);
+      extraJvm.push(arg);
+    };
+    addProp('-Dminecraft.launcher.brand=MatronixLauncher');
+    addProp('-Dminecraft.launcher.version=2.0');
+    addProp('-Dlog4j2.formatMsgNoLookups=true');
+    addProp(`-Djava.library.path=${ensured.nativesDir}`);
+    addProp(`-Dminecraft.client.jar=${clientJar}`);
+    if (profile._forge) addProp(`-DignoreList=${[profile.jar || profile.inheritsFrom, 'client'].join(',')}`);
 
     const userJvm = String(settings.extraJvmArgs || '').split(/\s+/).filter(Boolean);
 

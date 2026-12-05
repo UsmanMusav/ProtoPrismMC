@@ -557,8 +557,8 @@ async function play(instanceId) {
 
   try {
     const result = await call(api.launcher.play({ instanceId: id }));
-    $('#launch-status').textContent = `Игра запущена (pid ${result.pid})`;
     logLine(`[launcher] Игра запущена, pid ${result.pid}`, 'ok');
+    $('#launch-status').textContent = `Игра запущена (pid ${result.pid})`;
     $('#btn-kill').hidden = false;
   } catch (err) {
     $('#launch-status').textContent = `Ошибка: ${err.message}`;
@@ -568,7 +568,16 @@ async function play(instanceId) {
   } finally {
     state.loading = false;
     $('#btn-play-text').textContent = 'ИГРАТЬ';
-    playBtn.disabled = false;
+    // Кнопка остаётся заблокированной, пока игра работает (событие game-state снимет блок).
+    let status = null;
+    try {
+      status = await api.launcher.status();
+    } catch {
+      status = null;
+    }
+    const running = Boolean(status && status.ok && status.data && status.data.running);
+    playBtn.disabled = Boolean(running);
+    if (!running) updatePlayAvailability();
   }
 }
 
@@ -851,10 +860,14 @@ api.on('game-state', (data) => {
     wrap.hidden = true;
     $('#launch-status').textContent = 'Игра работает';
     $('#btn-kill').hidden = false;
+    $('#btn-play').disabled = true;
+    $('#btn-play-text').textContent = 'ЗАПУЩЕНО';
   }
   if (data.state === 'stopped') {
     wrap.hidden = true;
     $('#btn-kill').hidden = true;
+    $('#btn-play-text').textContent = 'ИГРАТЬ';
+    $('#btn-play').disabled = false;
     $('#launch-status').textContent = data.error ? `Игра закрылась: ${data.error}` : 'Игра закрыта';
     updatePlayAvailability();
     loadInstances();

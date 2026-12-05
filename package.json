@@ -16,7 +16,8 @@
     "dist:win": "electron-builder --win --x64",
     "dist:linux": "electron-builder --linux",
     "dist:mac": "electron-builder --mac",
-    "test:ui": "node scripts/smoke-ui.js"
+    "test:ui": "node scripts/smoke-ui.js",
+    "test:e2e": "node scripts/launch-smoke.js"
   },
   "dependencies": {
     "adm-zip": "^0.5.18"

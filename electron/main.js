@@ -236,12 +236,12 @@ handle('app:info', async () => ({
   cores: os.cpus().length
 }));
 handle('app:openPath', async (target) => {
-  const allowed = new Set(Object.values(dirs).concat([instances.gameDir('')]));
-  const resolved = path.resolve(target);
-  if (![...allowed].some((dir) => resolved.startsWith(path.resolve(dir)) || path.resolve(dir).startsWith(resolved))) {
-    throw new Error('Путь вне каталога лаунчера');
-  }
-  await shell.openPath(resolved);
+  const resolved = path.resolve(String(target));
+  const allowed = Object.values(dirs).map((dir) => path.resolve(dir));
+  const inside = allowed.some((dir) => resolved === dir || resolved.startsWith(dir + path.sep));
+  if (!inside) throw new Error('Путь вне каталога лаунчера');
+  const error = await shell.openPath(resolved);
+  if (error) throw new Error(error);
   return { ok: true };
 });
 handle('app:selectFolder', async () => {
@@ -321,6 +321,15 @@ handle('launch:prepare', async (payload) => {
 });
 
 handle('launch:play', async (payload) => {
+  try {
+    return await startGame(payload);
+  } catch (err) {
+    emit('game-state', { state: 'stopped', error: err.message });
+    throw err;
+  }
+});
+
+async function startGame(payload) {
   const { instance, account, config, versionRef, instanceId } = await buildLaunchContext(payload);
   if (launcher.running) throw new Error('Игра уже запущена');
 
@@ -350,11 +359,11 @@ handle('launch:play', async (payload) => {
         onProgress: (p) => emit('progress', { phase: p.phase, ...p })
       });
     } catch (err) {
-      emit('game-state', { state: 'stopped' });
       throw new Error(`Не удалось подготовить Forge: ${err.message}`);
     }
   }
 
+  let pid = null;
   const result = await launcher.launch({
     versionRef,
     instance: { gameDir: instances.gameDir(instance.id), memory: instance.memory },
@@ -363,7 +372,7 @@ handle('launch:play', async (payload) => {
     onProgress: (p) => emit('progress', { phase: 'prepare', ...p }),
     dryRun: Boolean(payload && payload.dryRun),
     onLog: (line) => emit('game-log', { line }),
-    onStarted: () => emit('game-state', { state: 'running', pid: result.pid }),
+    onStarted: () => emit('game-state', { state: 'running', pid }),
     onExit: async ({ code, error }) => {
       const minutes = gameStartedAt ? Math.round((Date.now() - gameStartedAt) / 60000) : 0;
       gameStartedAt = null;
@@ -376,9 +385,10 @@ handle('launch:play', async (payload) => {
     }
   });
 
-  emit('game-state', { state: 'launching', pid: result.pid });
-  return { pid: result.pid, version: profile.id };
-});
+  pid = result.pid;
+  emit('game-state', { state: 'launching', pid });
+  return { pid, version: profile.id };
+}
 
 handle('launch:kill', async () => ({ killed: launcher.kill() }));
 handle('launch:status', async () => ({ running: launcher.running, pid: launcher.process ? launcher.process.pid : null }));

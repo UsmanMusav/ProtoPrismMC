@@ -60,6 +60,7 @@ function createMock() {
   };
 
   const errors = {};
+  let demoRunning = false;
 
   return {
     platform: 'linux',
@@ -181,8 +182,12 @@ function createMock() {
     },
     launcher: {
       prepare: () => ok({ command: 'java', args: [], java: 'java' }),
-      status: () => ok({ running: false, pid: null }),
-      kill: () => ok({ killed: true }),
+      status: () => ok({ running: demoRunning, pid: demoRunning ? 4242 : null }),
+      kill: () => {
+        demoRunning = false;
+        emit('game-state', { state: 'stopped', code: 0 });
+        return ok({ killed: true });
+      },
       play: async () => {
         const stages = [
           { phase: 'start', total: 6, done: 0 },
@@ -205,6 +210,8 @@ function createMock() {
           }, 550);
         });
         emit('game-log', { line: '[demo] Запуск отключён в режиме предпросмотра' });
+        demoRunning = true;
+        emit('game-state', { state: 'running', pid: 4242 });
         return ok({ pid: 4242, version: 'demo' });
       }
     },
