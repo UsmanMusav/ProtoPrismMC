@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' https: data:; connect-src 'self' https:; style-src 'self' 'unsafe-inline'; script-src 'self';" />
+  <title>MatronixLauncher</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-glow"></div>
+
+  <div id="app">
+    <!-- Сайдбар -->
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="../assets/icon.png" alt="MatronixLauncher" class="brand-logo" />
+        <div>
+          <div class="brand-name">MATRONIX</div>
+          <div class="brand-sub">Launcher <span id="app-version">2.0.0</span></div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-page="home"><span class="nav-ico">◈</span>Главная</button>
+        <button class="nav-item" data-page="instances"><span class="nav-ico">▤</span>Сборки</button>
+        <button class="nav-item" data-page="mods"><span class="nav-ico">✦</span>Моды</button>
+        <button class="nav-item" data-page="account"><span class="nav-ico">◎</span>Аккаунт</button>
+        <button class="nav-item" data-page="settings"><span class="nav-ico">⚙</span>Настройки</button>
+      </nav>
+
+      <div class="account-widget">
+        <div class="avatar" id="sidebar-avatar">?</div>
+        <div class="account-meta">
+          <div class="account-name" id="sidebar-name">Не выполнен вход</div>
+          <div class="account-type" id="sidebar-type">—</div>
+        </div>
+        <button class="icon-btn" id="sidebar-switch" title="Сменить аккаунт">⇄</button>
+      </div>
+    </aside>
+
+    <!-- Контент -->
+    <main class="content">
+      <!-- ГЛАВНАЯ -->
+      <section class="page active" id="page-home">
+        <header class="page-head">
+          <div>
+            <h1>Главная</h1>
+            <p class="muted" id="home-subtitle">Выберите сборку и нажмите «Играть»</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn ghost" id="btn-refresh-versions">↻ Обновить версии</button>
+            <button class="btn primary" id="btn-new-instance">+ Новая сборка</button>
+          </div>
+        </header>
+
+        <div class="hero">
+          <div class="hero-left">
+            <div class="instance-label">Активная сборка</div>
+            <h2 id="active-instance-name">Сборка не выбрана</h2>
+            <div class="chips" id="active-instance-chips"></div>
+            <div class="hero-actions">
+              <button class="btn play" id="btn-play"><span class="play-ico">▶</span><span id="btn-play-text">ИГРАТЬ</span></button>
+              <button class="btn ghost" id="btn-kill" hidden>■ Остановить</button>
+            </div>
+            <div class="launch-status" id="launch-status">Готов к запуску</div>
+            <div class="progress" id="progress-wrap" hidden>
+              <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+              <div class="progress-text" id="progress-text">0%</div>
+            </div>
+          </div>
+          <div class="hero-right">
+            <div class="stat"><span id="stat-versions">—</span><small>версий доступно</small></div>
+            <div class="stat"><span id="stat-instances">0</span><small>сборок</small></div>
+            <div class="stat"><span id="stat-mods">0</span><small>модов установлено</small></div>
+            <div class="stat"><span id="stat-memory">—</span><small>ОЗУ ПК</small></div>
+          </div>
+        </div>
+
+        <div class="grid two-cols">
+          <div class="card">
+            <div class="card-head">
+              <h3>Последние сборки</h3>
+              <button class="link" data-goto="instances">все сборки →</button>
+            </div>
+            <div id="recent-instances" class="instance-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Быстрый запуск версии</h3>
+              <span class="muted small">Vanilla / Fabric / Forge</span>
+            </div>
+            <div class="quick-launch">
+              <select id="quick-version" class="select"></select>
+              <select id="quick-loader" class="select">
+                <option value="vanilla">Vanilla (чистая)</option>
+                <option value="fabric">Fabric</option>
+                <option value="forge">Forge</option>
+                <option value="neoforge">NeoForge</option>
+              </select>
+              <button class="btn primary" id="btn-quick-create">Создать сборку</button>
+            </div>
+            <p class="muted small">Сборка создастся с папкой <code>minecraft/mods</code> и нужным загрузчиком.</p>
+          </div>
+        </div>
+
+        <div class="card" id="log-card">
+          <div class="card-head">
+            <h3>Консоль</h3>
+            <button class="link" id="btn-clear-log">очистить</button>
+          </div>
+          <pre class="console" id="console"></pre>
+        </div>
+      </section>
+
+      <!-- СБОРКИ -->
+      <section class="page" id="page-instances">
+        <header class="page-head">
+          <div>
+            <h1>Сборки</h1>
+            <p class="muted">Каждая сборка — отдельная папка игры со своими модами и настройками</p>
+          </div>
+          <button class="btn primary" id="btn-new-instance-2">+ Новая сборка</button>
+        </header>
+        <div class="instance-grid" id="instance-grid"></div>
+      </section>
+
+      <!-- МОДЫ -->
+      <section class="page" id="page-mods">
+        <header class="page-head">
+          <div>
+            <h1>Моды</h1>
+            <p class="muted">Поиск и установка в выбранную сборку через Modrinth</p>
+          </div>
+          <select id="mods-instance" class="select"></select>
+        </header>
+
+        <div class="mods-toolbar">
+          <input type="text" id="mods-query" class="input" placeholder="Название мода, например: sodium, jei, create" />
+          <select id="mods-source" class="select">
+            <option value="modrinth">Modrinth</option>
+            <option value="curseforge">CurseForge</option>
+          </select>
+          <select id="mods-loader" class="select">
+            <option value="">Любой загрузчик</option>
+            <option value="fabric">Fabric</option>
+            <option value="forge">Forge</option>
+            <option value="neoforge">NeoForge</option>
+            <option value="quilt">Quilt</option>
+          </select>
+          <button class="btn primary" id="btn-mods-search">Искать</button>
+        </div>
+
+        <div class="mods-layout">
+          <div class="mods-results" id="mods-results">
+            <div class="empty">Введите запрос и нажмите «Искать». Популярное: <button class="chip-btn" data-query="sodium">Sodium</button><button class="chip-btn" data-query="jei">JEI</button><button class="chip-btn" data-query="create">Create</button></div>
+          </div>
+          <div class="card installed-card">
+            <div class="card-head">
+              <h3>Установлено</h3>
+              <span class="muted small" id="installed-count">0</span>
+            </div>
+            <div id="installed-mods" class="installed-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- АККАУНТ -->
+      <section class="page" id="page-account">
+        <header class="page-head">
+          <div>
+            <h1>Аккаунты</h1>
+            <p class="muted">Ely.by — лицензионный вход для игры на серверах с Ely.by и в одиночке</p>
+          </div>
+        </header>
+
+        <div class="account-layout">
+          <div class="card">
+            <div class="card-head"><h3>Добавить аккаунт</h3></div>
+            <div class="tabs" id="auth-tabs">
+              <button class="tab active" data-mode="elyby">Ely.by</button>
+              <button class="tab" data-mode="custom">Другой сервер</button>
+              <button class="tab" data-mode="offline">Офлайн</button>
+            </div>
+
+            <form id="login-form" class="form">
+              <div id="auth-server-row" hidden>
+                <label class="field-label">Адрес authlib-injector сервера</label>
+                <input class="input" id="auth-server-url" placeholder="https://auth.example.com" />
+              </div>
+              <label class="field-label" id="username-label">Логин или e-mail</label>
+              <input class="input" id="login-username" autocomplete="username" placeholder="Введите логин или e-mail" />
+              <div id="password-row">
+                <label class="field-label">Пароль</label>
+                <input class="input" id="login-password" type="password" autocomplete="current-password" placeholder="Пароль от Ely.by" />
+              </div>
+              <div id="otp-row" hidden>
+                <label class="field-label">Код двухфакторной авторизации</label>
+                <input class="input" id="login-otp" inputmode="numeric" placeholder="6 цифр из приложения" />
+              </div>
+              <button class="btn primary full" type="submit" id="btn-login">Войти</button>
+              <div class="form-error" id="login-error"></div>
+              <div class="muted small" id="auth-hint">
+                Нет аккаунта? <a href="https://ely.by/register" target="_blank" rel="noopener">Зарегистрируйтесь на Ely.by</a>. Пароль не сохраняется — только токен сессии.
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>Сохранённые аккаунты</h3></div>
+            <div id="accounts-list" class="accounts-list"></div>
+            <div class="muted small">Токены обновляются автоматически перед запуском игры.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- НАСТРОЙКИ -->
+      <section class="page" id="page-settings">
+        <header class="page-head">
+          <div>
+            <h1>Настройки</h1>
+            <p class="muted">Память, Java и дополнительные параметры запуска</p>
+          </div>
+          <button class="btn primary" id="btn-save-settings">Сохранить</button>
+        </header>
+
+        <div class="grid two-cols">
+          <div class="card">
+            <div class="card-head"><h3>Память и Java</h3></div>
+            <label class="field-label">Минимум ОЗУ</label>
+            <input class="input" id="set-mem-min" placeholder="1G" />
+            <label class="field-label">Максимум ОЗУ</label>
+            <input class="input" id="set-mem-max" placeholder="4G" />
+            <div class="muted small" id="memory-hint"></div>
+
+            <label class="field-label">Путь к Java (пусто — скачать автоматически)</label>
+            <div class="row">
+              <input class="input" id="set-java-path" placeholder="Автоматически (рекомендуется)" />
+              <button class="btn ghost" id="btn-select-java">Выбрать</button>
+            </div>
+
+            <label class="field-label">Дополнительные JVM-аргументы</label>
+            <input class="input" id="set-jvm-args" placeholder="-XX:+UseG1GC -XX:MaxGCPauseMillis=50" />
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>Интерфейс и прочее</h3></div>
+            <label class="field-label">Показывать снапшоты</label>
+            <label class="switch"><input type="checkbox" id="set-snapshots" /><span class="slider"></span></label>
+
+            <label class="field-label">Закрывать лаунчер при запуске игры</label>
+            <label class="switch"><input type="checkbox" id="set-close" /><span class="slider"></span></label>
+
+            <label class="field-label">CurseForge API-ключ</label>
+            <input class="input" id="set-curseforge" placeholder="Вставьте ключ (console.curseforge.com)" />
+
+            <div class="path-box">
+              <div class="field-label">Папка лаунчера</div>
+              <code id="root-dir">—</code>
+              <button class="btn ghost" id="btn-open-root">Открыть</button>
+            </div>
+
+            <div class="about">
+              <div>Версия лаунчера: <b id="about-version">—</b></div>
+              <div>Electron: <b id="about-electron">—</b> · Node: <b id="about-node">—</b></div>
+              <div>Процессор: <b id="about-cpu">—</b></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Модальное окно создания сборки -->
+  <div class="modal-backdrop" id="modal-create" hidden>
+    <div class="modal">
+      <h2>Новая сборка</h2>
+      <label class="field-label">Название</label>
+      <input class="input" id="create-name" placeholder="Моя сборка" />
+      <label class="field-label">Версия Minecraft</label>
+      <select class="select" id="create-version"></select>
+      <label class="field-label">Загрузчик модов</label>
+      <select class="select" id="create-loader">
+        <option value="vanilla">Vanilla</option>
+        <option value="fabric">Fabric</option>
+        <option value="forge">Forge</option>
+        <option value="neoforge">NeoForge</option>
+      </select>
+      <label class="field-label">Версия загрузчика (необязательно)</label>
+      <select class="select" id="create-loader-version"><option value="">Автоматически</option></select>
+      <div class="form-error" id="create-error"></div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="btn-create-cancel">Отмена</button>
+        <button class="btn primary" id="btn-create-ok">Создать и установить</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <!-- В демо-режиме (браузерный предпросмотр) подключается mock-бэкенд и
+       сразу создаёт window.matronix; в Electron этот файл безвреден. -->
+  <script src="../electron/core/mock.js"></script>
+  <script>
+    if (!window.matronix && typeof window.MatronixMock === 'function') {
+      window.matronix = window.MatronixMock();
+    }
+  </script>
+  <script src="renderer.js"></script>
+</body>
+</html>
