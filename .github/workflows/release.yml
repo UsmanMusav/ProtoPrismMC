@@ -23,6 +23,10 @@ jobs:
         run: npm test
       - name: Проверка интерфейса (jsdom)
         run: npm run test:ui
+      - name: Проверка сайта (jsdom)
+        run: npm run test:site
+      - name: Сквозная установка и запуск (локальный сервер)
+        run: npm run test:e2e
 
   build:
     name: Сборка (${{ matrix.os }})

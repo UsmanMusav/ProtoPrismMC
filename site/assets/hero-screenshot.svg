@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="820" viewBox="0 0 1280 820">
+  <defs>
+    <linearGradient id="glow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7c5cff" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#22d3ee" stop-opacity="0.10"/>
+    </linearGradient>
+    <linearGradient id="play" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#34d399"/>
+      <stop offset="1" stop-color="#22c1a0"/>
+    </linearGradient>
+    <linearGradient id="hero" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b1f29"/>
+      <stop offset="1" stop-color="#101318"/>
+    </linearGradient>
+    <linearGradient id="prog" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7c5cff"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+    <clipPath id="round"><rect x="0" y="0" width="1280" height="820" rx="18"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#round)">
+    <rect width="1280" height="820" fill="#0b0d10"/>
+    <ellipse cx="1080" cy="60" rx="520" ry="300" fill="url(#glow)"/>
+
+    <!-- Сайдбар -->
+    <rect x="0" y="0" width="246" height="820" fill="#0f1218"/>
+    <line x1="246" y1="0" x2="246" y2="820" stroke="#ffffff" stroke-opacity="0.07"/>
+    <rect x="22" y="24" width="38" height="38" rx="11" fill="#ffffff"/>
+    <text x="34" y="50" font-family="Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#111">M</text>
+    <text x="72" y="42" font-family="Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#eef1f7" letter-spacing="2">MATRONIX</text>
+    <text x="72" y="58" font-family="Segoe UI, sans-serif" font-size="10" fill="#8b94a7">Launcher 2.0.0</text>
+
+    
+      <rect x="18" y="94" width="210" height="38" rx="11" fill="#241f3f" stroke="#7c5cff" stroke-opacity="0.45"/>
+      <text x="38" y="119" font-family="Segoe UI, sans-serif" font-size="14" fill="#ffffff">◈  Главная</text>
+      <rect x="18" y="140" width="210" height="38" rx="11" fill="none" />
+      <text x="38" y="165" font-family="Segoe UI, sans-serif" font-size="14" fill="#8b94a7">▤  Сборки</text>
+      <rect x="18" y="186" width="210" height="38" rx="11" fill="none" />
+      <text x="38" y="211" font-family="Segoe UI, sans-serif" font-size="14" fill="#8b94a7">✦  Моды</text>
+      <rect x="18" y="232" width="210" height="38" rx="11" fill="none" />
+      <text x="38" y="257" font-family="Segoe UI, sans-serif" font-size="14" fill="#8b94a7">◎  Аккаунт</text>
+      <rect x="18" y="278" width="210" height="38" rx="11" fill="none" />
+      <text x="38" y="303" font-family="Segoe UI, sans-serif" font-size="14" fill="#8b94a7">⚙  Настройки</text>
+
+    <rect x="18" y="726" width="210" height="62" rx="14" fill="#171b22" stroke="#ffffff" stroke-opacity="0.07"/>
+    <rect x="30" y="740" width="34" height="34" rx="10" fill="#7c5cff"/>
+    <text x="40" y="763" font-family="Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#0b0d10">M</text>
+    <text x="74" y="754" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="600" fill="#eef1f7">Matronix</text>
+    <text x="74" y="770" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#8b94a7">Ely.by</text>
+
+    <!-- Заголовок -->
+    <text x="286" y="56" font-family="Segoe UI, sans-serif" font-size="26" font-weight="800" fill="#eef1f7">Главная</text>
+    <text x="286" y="78" font-family="Segoe UI, sans-serif" font-size="13" fill="#8b94a7">Выберите сборку и нажмите «Играть»</text>
+    <rect x="962" y="34" width="140" height="38" rx="11" fill="#171b22" stroke="#ffffff" stroke-opacity="0.12"/>
+    <text x="982" y="58" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#cfd6e4">↻ Обновить</text>
+    <rect x="1114" y="34" width="132" height="38" rx="11" fill="#6a55f0"/>
+    <text x="1134" y="58" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="600" fill="#ffffff">+ Сборка</text>
+
+    <!-- Hero-карточка -->
+    <rect x="282" y="100" width="964" height="272" rx="22" fill="url(#hero)" stroke="#ffffff" stroke-opacity="0.08"/>
+    <text x="312" y="138" font-family="Segoe UI, sans-serif" font-size="11" fill="#8b94a7" letter-spacing="1.6">АКТИВНАЯ СБОРКА</text>
+    <text x="312" y="182" font-family="Segoe UI, sans-serif" font-size="30" font-weight="800" fill="#ffffff">Sodium+</text>
+
+    
+      <rect x="312" y="214" width="84" height="28" rx="14" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.14"/>
+      <text x="326" y="233" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#cfd6e4">1.21.4</text>
+      <rect x="406" y="214" width="132" height="28" rx="14" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.14"/>
+      <text x="420" y="233" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#cfd6e4">FABRIC 0.16.9</text>
+      <rect x="548" y="214" width="92" height="28" rx="14" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.14"/>
+      <text x="562" y="233" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#cfd6e4">5 МОДОВ</text>
+      <rect x="650" y="214" width="80" height="28" rx="14" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.14"/>
+      <text x="664" y="233" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#cfd6e4">6G ОЗУ</text>
+
+    <rect x="312" y="286" width="196" height="54" rx="14" fill="url(#play)"/>
+    <text x="344" y="320" font-family="Segoe UI, sans-serif" font-size="16" font-weight="800" fill="#04120c">▶  ИГРАТЬ</text>
+
+    <text x="312" y="362" font-family="Segoe UI, sans-serif" font-size="12" fill="#8b94a7">Загрузка ресурсов игры: 2 840 / 3 800</text>
+    <rect x="312" y="374" width="560" height="8" rx="4" fill="#ffffff" fill-opacity="0.09"/>
+    <rect x="312" y="374" width="412" height="8" rx="4" fill="url(#prog)"/>
+    <text x="888" y="382" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#8b94a7">74%</text>
+
+    <!-- Статистика -->
+    
+      <rect x="940" y="236" width="132" height="62" rx="14" fill="#ffffff" fill-opacity="0.03" stroke="#ffffff" stroke-opacity="0.08"/>
+      <text x="956" y="264" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" fill="#eef1f7">34</text>
+      <text x="956" y="282" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#8b94a7">версий</text>
+      <rect x="1084" y="236" width="132" height="62" rx="14" fill="#ffffff" fill-opacity="0.03" stroke="#ffffff" stroke-opacity="0.08"/>
+      <text x="1100" y="264" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" fill="#eef1f7">3</text>
+      <text x="1100" y="282" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#8b94a7">сборки</text>
+      <rect x="940" y="314" width="132" height="62" rx="14" fill="#ffffff" fill-opacity="0.03" stroke="#ffffff" stroke-opacity="0.08"/>
+      <text x="956" y="342" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" fill="#eef1f7">17</text>
+      <text x="956" y="360" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#8b94a7">модов</text>
+      <rect x="1084" y="314" width="132" height="62" rx="14" fill="#ffffff" fill-opacity="0.03" stroke="#ffffff" stroke-opacity="0.08"/>
+      <text x="1100" y="342" font-family="Segoe UI, sans-serif" font-size="19" font-weight="700" fill="#eef1f7">16 ГБ</text>
+      <text x="1100" y="360" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#8b94a7">ОЗУ ПК</text>
+
+    <!-- Список сборок -->
+    <rect x="282" y="396" width="612" height="212" rx="18" fill="#14181f" stroke="#ffffff" stroke-opacity="0.07"/>
+    <text x="306" y="428" font-family="Segoe UI, sans-serif" font-size="14.5" font-weight="700" fill="#eef1f7">Последние сборки</text>
+    <text x="806" y="428" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#22d3ee">все сборки →</text>
+    
+      <rect x="302" y="446" width="572" height="44" rx="11" fill="#ffffff" fill-opacity="0.02" stroke="#ffffff" stroke-opacity="0.06"/>
+      <rect x="312" y="452" width="32" height="32" rx="9" fill="#7c5cff"/>
+      <text x="323" y="474" font-family="Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#0b0d10">C</text>
+      <text x="356" y="465" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="600" fill="#eef1f7">Create 1.20.1</text>
+      <text x="356" y="480" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#8b94a7">1.20.1 · Forge 47.4.0 · 12 модов</text>
+      <text x="842" y="473" font-family="Segoe UI, sans-serif" font-size="12" fill="#34d399">▶</text>
+      <rect x="302" y="498" width="572" height="44" rx="11" fill="#241f3f" fill-opacity="1" stroke="#ffffff" stroke-opacity="0.28"/>
+      <rect x="312" y="504" width="32" height="32" rx="9" fill="#7c5cff"/>
+      <text x="323" y="526" font-family="Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#0b0d10">S</text>
+      <text x="356" y="517" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="600" fill="#eef1f7">Sodium+</text>
+      <text x="356" y="532" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#8b94a7">1.21.4 · Fabric 0.16.9 · 5 модов</text>
+      <text x="842" y="525" font-family="Segoe UI, sans-serif" font-size="12" fill="#34d399">▶</text>
+      <rect x="302" y="550" width="572" height="44" rx="11" fill="#ffffff" fill-opacity="0.02" stroke="#ffffff" stroke-opacity="0.06"/>
+      <rect x="312" y="556" width="32" height="32" rx="9" fill="#7c5cff"/>
+      <text x="323" y="578" font-family="Segoe UI, sans-serif" font-size="12" font-weight="800" fill="#0b0d10">В</text>
+      <text x="356" y="569" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="600" fill="#eef1f7">Ванильная 1.21.5</text>
+      <text x="356" y="584" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#8b94a7">1.21.5 · Vanilla · 0 модов</text>
+      <text x="842" y="577" font-family="Segoe UI, sans-serif" font-size="12" fill="#34d399">▶</text>
+
+    <!-- Быстрый запуск -->
+    <rect x="912" y="396" width="334" height="212" rx="18" fill="#14181f" stroke="#ffffff" stroke-opacity="0.07"/>
+    <text x="936" y="428" font-family="Segoe UI, sans-serif" font-size="14.5" font-weight="700" fill="#eef1f7">Быстрый запуск</text>
+    <rect x="936" y="444" width="286" height="36" rx="10" fill="#0a0c10" stroke="#ffffff" stroke-opacity="0.12"/>
+    <text x="950" y="467" font-family="Segoe UI, sans-serif" font-size="12" fill="#cfd6e4">1.21.5  ▾</text>
+    <rect x="936" y="488" width="286" height="36" rx="10" fill="#0a0c10" stroke="#ffffff" stroke-opacity="0.12"/>
+    <text x="950" y="511" font-family="Segoe UI, sans-serif" font-size="12" fill="#cfd6e4">Fabric  ▾</text>
+    <rect x="936" y="532" width="286" height="38" rx="11" fill="#6a55f0"/>
+    <text x="1022" y="557" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="600" fill="#ffffff">Создать сборку</text>
+    <text x="936" y="592" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#8b94a7">Папка minecraft/mods создастся сама</text>
+
+    <!-- Моды -->
+    <rect x="282" y="626" width="612" height="168" rx="18" fill="#14181f" stroke="#ffffff" stroke-opacity="0.07"/>
+    <text x="306" y="658" font-family="Segoe UI, sans-serif" font-size="14.5" font-weight="700" fill="#eef1f7">Установленные моды</text>
+    
+      <text x="308" y="688" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#cfd6e4">✦ sodium-0.6.9.jar</text>
+      <text x="848" y="688" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#34d399">вкл</text>
+      <text x="308" y="715" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#cfd6e4">✦ iris-1.8.1.jar</text>
+      <text x="848" y="715" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#34d399">вкл</text>
+      <text x="308" y="742" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#cfd6e4">✦ fabric-api-0.119.jar</text>
+      <text x="848" y="742" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#34d399">вкл</text>
+      <text x="308" y="769" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#5f6879">✦ modmenu-11.0.3.jar</text>
+      <text x="848" y="769" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#8b94a7">выкл</text>
+
+    <!-- Консоль -->
+    <rect x="912" y="626" width="334" height="168" rx="18" fill="#07090c" stroke="#ffffff" stroke-opacity="0.08"/>
+    <text x="934" y="652" font-family="Consolas, monospace" font-size="10.5" fill="#9fb0c7">[launcher] Проверка Java 21...</text>
+    <text x="934" y="672" font-family="Consolas, monospace" font-size="10.5" fill="#9fb0c7">[launcher] Клиент 1.21.4 скачан</text>
+    <text x="934" y="692" font-family="Consolas, monospace" font-size="10.5" fill="#7ce3b5">[launcher] Запуск игры...</text>
+    <text x="934" y="712" font-family="Consolas, monospace" font-size="10.5" fill="#9fb0c7">Setting user: Matronix</text>
+    <text x="934" y="732" font-family="Consolas, monospace" font-size="10.5" fill="#9fb0c7">Backend library: LWJGL</text>
+    <text x="934" y="752" font-family="Consolas, monospace" font-size="10.5" fill="#9fb0c7">Sound engine started</text>
+    <rect x="934" y="764" width="7" height="12" fill="#22d3ee"/>
+  </g>
+  <rect x="0.5" y="0.5" width="1279" height="819" rx="18" fill="none" stroke="#ffffff" stroke-opacity="0.10"/>
+</svg>

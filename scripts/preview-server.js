@@ -1,10 +1,11 @@
 'use strict';
 
 /**
- * Мини-сервер для предпросмотра интерфейса в браузере без Electron:
+ * Мини-сервер статики без зависимостей:
  *   npm run preview  ->  http://localhost:4173
- * Отдаёт src/, assets/ и electron/core/mock.js. Реальный запуск игры
- * недоступен — используется демо-данные.
+ *   /      — сайт установки (site/)
+ *   /app/  — демо интерфейса лаунчера (src/ + electron/core/mock.js)
+ * Раздаются только site/, src/, assets/ и electron/core/.
  */
 const http = require('http');
 const fs = require('fs');
@@ -26,18 +27,32 @@ const MIME = {
   '.woff2': 'font/woff2'
 };
 
-const ALLOWED_DIRS = ['src', 'assets', 'electron/core'];
+const ALLOWED_DIRS = ['src', 'assets', 'site', 'electron/core'];
 
 function resolvePath(urlPath) {
   const clean = decodeURIComponent(urlPath.split('?')[0]);
-  const relative = clean === '/' ? 'src/index.html' : clean.replace(/^\/+/, '');
-  const absolute = path.resolve(ROOT, relative);
+  const relative = clean === '/' ? 'site/index.html' : clean.replace(/^\/+/, '');
+  let absolute = path.resolve(ROOT, relative);
+  // Каталог -> index.html
+  try {
+    if (fs.existsSync(absolute) && fs.statSync(absolute).isDirectory()) {
+      absolute = path.join(absolute, 'index.html');
+    }
+  } catch {
+    /* ignore */
+  }
   const allowed = ALLOWED_DIRS.some((dir) => absolute.startsWith(path.join(ROOT, dir) + path.sep));
   if (!allowed) return null;
   return absolute;
 }
 
 const server = http.createServer((req, res) => {
+  // Сайт доступен с корня: /  -> site/index.html, /app/ -> демо лаунчера.
+  if (req.url === '/' || req.url === '/index.html') {
+    req.url = '/site/index.html';
+  } else if (req.url === '/app' || req.url === '/app/') {
+    req.url = '/src/index.html';
+  }
   const file = resolvePath(req.url || '/');
   if (!file) {
     res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -59,6 +74,7 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`MatronixLauncher: предпросмотр интерфейса на http://${HOST}:${PORT}`);
-  console.log('Это демо-режим: скачивания и запуск игры имитируются.');
+  console.log(`Сайт:      http://${HOST}:${PORT}/`);
+  console.log(`Демо:      http://${HOST}:${PORT}/app/`);
+  console.log('Демо-режим: скачивания и запуск игры имитируются.');
 });

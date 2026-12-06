@@ -17,7 +17,10 @@
     "dist:linux": "electron-builder --linux",
     "dist:mac": "electron-builder --mac",
     "test:ui": "node scripts/smoke-ui.js",
-    "test:e2e": "node scripts/launch-smoke.js"
+    "test:e2e": "node scripts/launch-smoke.js",
+    "test:site": "node scripts/smoke-site.js",
+    "test:all": "node --test tests/*.test.js && node scripts/smoke-ui.js && node scripts/smoke-site.js && node scripts/launch-smoke.js",
+    "site": "node scripts/preview-server.js"
   },
   "dependencies": {
     "adm-zip": "^0.5.18"

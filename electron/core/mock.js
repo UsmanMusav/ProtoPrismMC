@@ -226,9 +226,12 @@ function createMock() {
   };
 }
 
-module.exports = { createMock };
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { createMock };
+}
 
-// В браузере (npm run preview) мост создаётся сразу; в Electron он уже есть из preload.
+// В браузере (npm run preview / GitHub Pages) мост создаётся сразу;
+// в Electron window.matronix уже есть из preload.js.
 if (typeof window !== 'undefined') {
   window.MatronixMock = createMock;
   if (!window.matronix) window.matronix = createMock();

@@ -1,0 +1,62 @@
+name: Deploy site (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'src/**'
+      - 'electron/core/mock.js'
+      - 'scripts/preview-server.js'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Собрать статику сайта
+        run: |
+          mkdir -p _site/app/electron/core _site/app/assets
+          # 1) Витрина
+          cp -r site/. _site/
+          # 2) Демо лаунчера: интерфейс + демо-бэкенд вместо Electron
+          cp src/index.html src/styles.css src/renderer.js _site/app/
+          cp electron/core/mock.js _site/app/electron/core/mock.js
+          cp assets/icon.png _site/app/assets/icon.png
+          # В Electron пути были ../assets и ../electron — на Pages кладём рядом.
+          sed -i 's#\.\./assets/#assets/#g; s#\.\./electron/core/#electron/core/#g' _site/app/index.html
+          grep -q 'src="electron/core/mock.js"' _site/app/index.html
+          test -f _site/index.html
+          test -f _site/app/index.html
+          test -f _site/app/electron/core/mock.js
+          echo "Размер сайта:" && du -sh _site
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
