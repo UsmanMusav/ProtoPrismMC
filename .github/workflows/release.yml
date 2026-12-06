@@ -1,0 +1,135 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Тесты
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - name: Установка зависимостей
+        run: npm ci --ignore-scripts
+      - name: Юнит-тесты
+        run: npm test
+      - name: Проверка интерфейса (jsdom)
+        run: npm run test:ui
+      - name: Проверка сайта (jsdom)
+        run: npm run test:site
+      - name: Сквозная установка и запуск (локальный сервер)
+        run: npm run test:e2e
+
+  build:
+    name: Сборка (${{ matrix.os }})
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            command: npm run dist:win
+            artifact: windows
+          - os: ubuntu-latest
+            command: npm run dist:linux
+            artifact: linux
+          - os: macos-latest
+            command: npm run dist:mac
+            artifact: macos
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - name: Установка зависимостей
+        run: npm ci
+      - name: Сборка установщика
+        run: ${{ matrix.command }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Артефакты
+        uses: actions/upload-artifact@v4
+        with:
+          name: ProtoPrismMC-${{ matrix.artifact }}
+          path: |
+            dist/*.exe
+            dist/*.AppImage
+            dist/*.tar.gz
+            dist/*.dmg
+            dist/*.zip
+            dist/*.blockmap
+            dist/latest*.yml
+          if-no-files-found: warn
+
+  nightly:
+    name: Ночная сборка (прямые ссылки)
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Удалить старые файлы nightly
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/nightly" --jq '.assets[] | "\(.id) \(.name)"' 2>/dev/null \
+            | while read -r id name; do
+                echo "Удаляю прежний $name"
+                gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$id" || true
+              done
+      - name: Опубликовать предварительный релиз
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: nightly
+          name: 'Ночная сборка (последняя)'
+          prerelease: true
+          make_latest: false
+          body: |
+            Автоматическая сборка из ветки `${{ github.ref_name }}` (коммит ${{ github.sha }}).
+
+            Файлы:
+            - `ProtoPrismMC-*-Setup.exe` — установщик Windows 10/11 (x64)
+            - `ProtoPrismMC-*-Linux-*.AppImage` — Linux (chmod +x и запустить)
+            - `ProtoPrismMC-*-Linux-*.tar.gz` — портативная Linux-сборка
+            - `ProtoPrismMC-*-macOS-*.dmg` — macOS 11+
+          files: |
+            artifacts/*.exe
+            artifacts/*.AppImage
+            artifacts/*.tar.gz
+            artifacts/*.dmg
+            artifacts/*.zip
+          fail_on_unmatched_files: false
+          overwrite_files: true
+
+  release:
+    name: Публикация релиза
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true
