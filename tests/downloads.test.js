@@ -63,7 +63,9 @@ test('plan: библиотеки без downloads берут URL из maven', ()
     libraries: [{ name: 'net.fabricmc:fabric-loader:0.16.9' }]
   });
   assert.equal(plan.libraries.length, 1);
-  assert.equal(plan.libraries[0].url, 'https://libraries.minecraft.net/net/fabricmc/fabric-loader/0.16.9/fabric-loader-0.16.9.jar');
+  // Fabric-библиотеки берутся из maven Fabric: на libraries.minecraft.net
+  // их нет, и загрузчик потом «не находился».
+  assert.equal(plan.libraries[0].url, 'https://maven.fabricmc.net/net/fabricmc/fabric-loader/0.16.9/fabric-loader-0.16.9.jar');
 });
 
 test('safeJoin не выпускает за пределы каталога', () => {
@@ -146,9 +148,16 @@ test('Downloads.ensure скачивает клиент/библиотеки/ас
   const dir = tmpDir();
   const http = require('http');
   const crypto = require('crypto');
+  // Настоящие zip-файлы: теперь лаунчер проверяет, что jar не подменён
+  // страницей-заглушкой провайдера.
+  const makeJar = (tag) => {
+    const zip = new AdmZip();
+    zip.addFile(`${tag}.txt`, Buffer.from(tag));
+    return zip.toBuffer();
+  };
   const files = {
-    '/client.jar': Buffer.from('client-jar'),
-    '/lib.jar': Buffer.from('library-jar'),
+    '/client.jar': makeJar('client-jar'),
+    '/lib.jar': makeJar('library-jar'),
     '/index.json': Buffer.from(JSON.stringify({ objects: { 'icons/icon_16x16.png': { hash: '81fe8bfe87576c3ecb22426f8e57847382917acf', size: 4 } } })),
     '/81/81fe8bfe87576c3ecb22426f8e57847382917acf': Buffer.from('abcd'),
     '/log4j.xml': Buffer.from('<xml/>')

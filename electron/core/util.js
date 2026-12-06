@@ -199,7 +199,8 @@ async function download(url, dest, opts = {}) {
     signal = null,
     timeout = 60000,
     retries = 2,
-    headers = {}
+    headers = {},
+    fetchImpl = fetch
   } = opts;
 
   await fsp.mkdir(path.dirname(dest), { recursive: true });
@@ -214,7 +215,7 @@ async function download(url, dest, opts = {}) {
     const timer = setTimeout(() => controller.abort(), timeout);
 
     try {
-      const res = await fetch(url, {
+      const res = await fetchImpl(url, {
         headers: { 'User-Agent': USER_AGENT, ...headers },
         signal: controller.signal,
         redirect: 'follow'
@@ -222,7 +223,7 @@ async function download(url, dest, opts = {}) {
       if (!res.ok) {
         throw new HttpError(`HTTP ${res.status} для ${url}`, res.status, url);
       }
-      const total = Number(res.headers.get('content-length')) || 0;
+      const total = Number(res.headers && typeof res.headers.get === 'function' ? res.headers.get('content-length') : 0) || 0;
       let received = 0;
       const out = fs.createWriteStream(tmp);
 
@@ -305,7 +306,14 @@ async function download(url, dest, opts = {}) {
   throw lastError || new Error(`Не удалось скачать ${url}`);
 }
 
-/** Скачивание с проверкой SHA1 и переиспользованием уже скачанного файла. */
+/**
+ * Скачивание с проверкой SHA1 и переиспользованием уже скачанного файла.
+ *
+ * `url` может быть списком адресов (официальный + зеркало): они пробуются по
+ * очереди, пока не скачается файл с верной контрольной суммой. Без этого
+ * провайдерская заглушка «200 OK» сохранялась как библиотека, и игра потом
+ * падала на поиске класса загрузчика.
+ */
 async function downloadVerified(url, dest, sha1, opts = {}) {
   if (sha1 && (await fileExists(dest))) {
     const actual = await sha1File(dest);
@@ -315,15 +323,56 @@ async function downloadVerified(url, dest, sha1, opts = {}) {
     }
     await fsp.unlink(dest).catch(() => {});
   }
-  const result = await download(url, dest, opts);
-  if (sha1) {
-    const actual = await sha1File(dest);
-    if (actual !== sha1) {
-      await fsp.unlink(dest).catch(() => {});
-      throw new Error(`Контрольная сумма не совпала для ${path.basename(dest)}`);
+
+  const urls = (Array.isArray(url) ? url : [url]).filter(Boolean);
+  let lastError = null;
+
+  for (const candidate of urls) {
+    if (opts.signal && opts.signal.aborted) break;
+    try {
+      const result = await download(candidate, dest, opts);
+      if (sha1) {
+        const actual = await sha1File(dest);
+        if (actual !== sha1) {
+          await fsp.unlink(dest).catch(() => {});
+          lastError = new Error(
+            `Файл ${path.basename(dest)} скачался повреждённым (не совпала контрольная сумма). ` +
+              'Похоже, вместо файла пришла страница-заглушка провайдера.'
+          );
+          continue;
+        }
+      }
+      // Библиотеки загрузчиков часто приходят без контрольной суммы, поэтому
+      // проверяем сам файл: если это не архив, значит провайдер подсунул
+      // страницу-заглушку — пробуем следующий адрес (зеркало).
+      if (opts.requireArchive !== false && /\.(jar|zip)$/i.test(dest) && !looksLikeArchive(dest)) {
+        await fsp.unlink(dest).catch(() => {});
+        lastError = new Error(
+          `Файл ${path.basename(dest)} скачался повреждённым (вместо архива пришла страница провайдера).`
+        );
+        continue;
+      }
+      return { ...result, url: candidate };
+    } catch (err) {
+      lastError = err;
     }
   }
-  return result;
+
+  throw lastError || new Error(`Не удалось скачать ${path.basename(dest)}`);
+}
+
+/** Похож ли файл на архив/zip (jar): сигнатура PK. */
+function looksLikeArchive(file) {
+  try {
+    const fd = fs.openSync(file, 'r');
+    const buf = Buffer.alloc(4);
+    const read = fs.readSync(fd, buf, 0, 4, 0);
+    fs.closeSync(fd);
+    if (read < 4) return false;
+    return buf[0] === 0x50 && buf[1] === 0x4b;
+  } catch {
+    return false;
+  }
 }
 
 /** Параллельное выполнение задач с ограничением количества и ошибками по элементу. */
@@ -367,5 +416,6 @@ module.exports = {
   sha1File,
   download,
   downloadVerified,
+  looksLikeArchive,
   runPool
 };

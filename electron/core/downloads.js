@@ -12,7 +12,8 @@ const zlib = require('zlib');
 const { pipeline } = require('stream/promises');
 const AdmZip = require('adm-zip');
 
-const { readJson, writeJson, fileExists, download, downloadVerified, runPool, fetchWithTimeout, fetchFirst } = require('./util');
+const { readJson, writeJson, fileExists, download, downloadVerified, looksLikeArchive, runPool, fetchWithTimeout, fetchFirst } = require('./util');
+const { candidates } = require('./mirrors');
 const { rulesAllow, osName } = require('./rules');
 
 function libraryPath(lib) {
@@ -32,9 +33,17 @@ function mavenUrl(lib) {
   const p = libraryPath(lib);
   if (!p) return null;
   if (lib.url) return lib.url.replace(/\/?$/, '/') + p;
-  const base = lib.name && lib.name.startsWith('net.minecraftforge:forge')
-    ? 'https://maven.minecraftforge.net/'
-    : 'https://libraries.minecraft.net/';
+  const name = String(lib.name || '');
+  let base = 'https://libraries.minecraft.net/';
+  if (name.startsWith('net.fabricmc:') || name.startsWith('org.ow2.asm:')) {
+    base = 'https://maven.fabricmc.net/';
+  } else if (name.startsWith('org.quiltmc:')) {
+    base = 'https://maven.quiltmc.org/repository/release/';
+  } else if (name.startsWith('net.minecraftforge:')) {
+    base = 'https://maven.minecraftforge.net/';
+  } else if (name.startsWith('net.neoforged:')) {
+    base = 'https://maven.neoforged.net/releases/';
+  }
   return base + p;
 }
 
@@ -151,10 +160,15 @@ class Downloads {
       const info = downloadInfo(lib, this.platform) || {};
       const rel = info.path || libraryPath(lib);
       if (!rel) continue;
+      // Библиотека может не иметь разрешённой загрузки (например, maven-запись
+      // без пути) — тогда собираем адрес из координат, а не выбрасываем её:
+      // без ASM и mixin загрузчик не запустится.
       const url = info.url || mavenUrl(lib);
       const kind = info.kind || 'library';
       const key = `${kind}:${rel}`;
       if (seen.has(key) || !url) continue;
+      // Правила не пропустили библиотеку (чужой ОС), но пути тоже нет — пропуск.
+      if (!downloadInfo(lib, this.platform) && !rulesAllow(lib.rules, { osName: osName(this.platform) })) continue;
       seen.add(key);
       if (kind === 'native') {
         plan.natives.push({
@@ -209,7 +223,7 @@ class Downloads {
 
     const plan = this.plan(versionJson);
     const report = (phase, payload) => onProgress({ phase, ...payload });
-    const opts = { signal, onProgress: () => {} };
+    const opts = { signal, onProgress: () => {}, fetchImpl: this.fetchImpl };
     const totalSteps = (plan.client ? 1 : 0) + plan.libraries.length + plan.natives.length + 1 + (plan.logConfig ? 1 : 0);
     let step = 0;
     const tick = (phase, extra = {}) => {
@@ -220,12 +234,20 @@ class Downloads {
     report('start', { done: 0, total: totalSteps });
 
     if (plan.client) {
-      await downloadVerified(plan.client.url, plan.client.dest, plan.client.sha1, opts);
+      await downloadVerified(candidates(plan.client.url), plan.client.dest, plan.client.sha1, opts);
+      await this.assertArchive(plan.client.dest, `клиент ${versionJson.id}`);
       tick('client', { name: versionJson.id });
     }
 
     const libResults = await runPool(plan.libraries, this.concurrency, async (lib) => {
-      await downloadVerified(lib.url, lib.dest, lib.sha1, opts);
+      // Библиотеки загрузчиков часто без контрольной суммы: тогда признак
+      // готовности — файл на диске, который действительно является jar.
+      if (!lib.sha1 && (await fileExists(lib.dest)) && (await looksLikeArchive(lib.dest))) {
+        return;
+      }
+      await downloadVerified(candidates(lib.url), lib.dest, lib.sha1, opts);
+      // Проверяем, что пришёл настоящий jar, а не HTML-заглушка провайдера.
+      if (!lib.sha1) await this.assertArchive(lib.dest, lib.path);
     }, (p) => {
       report('libraries', { ...p, total: plan.libraries.length });
     });
@@ -239,7 +261,8 @@ class Downloads {
     // Натив-библиотеки: скачать и распаковать в общий natives-каталог.
     const nativesDir = path.join(this.cacheDir, 'natives', this.nativeKey(versionJson));
     const nativeErrors = await runPool(plan.natives, Math.min(4, this.concurrency), async (nat) => {
-      await downloadVerified(nat.url, nat.dest, nat.sha1, opts);
+      await downloadVerified(candidates(nat.url), nat.dest, nat.sha1, opts);
+      await this.assertArchive(nat.dest, nat.path);
       await extractNatives(nat.dest, nativesDir, nat.extract);
     });
     if (nativeErrors.errors.length) {
@@ -249,7 +272,7 @@ class Downloads {
 
     let assetIndex = null;
     if (plan.assetIndex) {
-      await downloadVerified(plan.assetIndex.url, plan.assetIndex.dest, plan.assetIndex.sha1, opts);
+      await downloadVerified(candidates(plan.assetIndex.url), plan.assetIndex.dest, plan.assetIndex.sha1, opts);
       assetIndex = await readJson(plan.assetIndex.dest, null);
       step++;
       tick('assets-index', { name: plan.assetIndex.id });
@@ -257,7 +280,7 @@ class Downloads {
 
     let logArgument = null;
     if (plan.logConfig) {
-      await downloadVerified(plan.logConfig.url, plan.logConfig.dest, plan.logConfig.sha1, opts);
+      await downloadVerified(candidates(plan.logConfig.url), plan.logConfig.dest, plan.logConfig.sha1, opts);
       logArgument = plan.logConfig.argument.replace('${path}', plan.logConfig.dest);
       tick('logging');
     }
@@ -279,6 +302,21 @@ class Downloads {
 
     report('done', { done: totalSteps, total: totalSteps });
     return { classpath, nativesDir, logArgument, assetIndex, plan };
+  }
+
+  /**
+   * Файл должен быть zip/jar. Если провайдер подсунул страницу-заглушку,
+   * лучше честно упасть здесь, чем показать «игра запускается» и получить
+   * от Java «Could not find or load main class».
+   */
+  async assertArchive(file, label) {
+    if (!/\.(jar|zip)$/i.test(file)) return true;
+    if (await looksLikeArchive(file)) return true;
+    await fsp.unlink(file).catch(() => {});
+    throw new Error(
+      `Файл «${path.basename(file)}» скачался повреждённым (вместо архива пришла страница провайдера). ` +
+        'Лаунчер повторит загрузку с зеркала при следующем запуске.'
+    );
   }
 
   nativeKey(versionJson) {
@@ -305,7 +343,7 @@ class Downloads {
     let lastReport = 0;
     const result = await runPool(pending, concurrency, async (obj) => {
       const url = `${this.resourcesBase}/${obj.hash.slice(0, 2)}/${obj.hash}`;
-      await downloadVerified(url, obj.dest, obj.hash, { signal });
+      await downloadVerified(candidates(url), obj.dest, obj.hash, { signal, fetchImpl: this.fetchImpl });
     }, (p) => {
       finished = total - pending.length + p.done;
       const now = Date.now();
@@ -365,18 +403,18 @@ class Downloads {
     if (!family) throw new Error(`Нет сборок Java для платформы ${platformKey}`);
 
     // Ищем сборку нужной мажорной версии во всех семействах (gamma/delta/legacy...).
-    const candidates = [];
+    const javaBuilds = [];
     for (const [runtimeName, entries] of Object.entries(family)) {
       for (const entry of entries || []) {
         if (!entry.manifest) continue;
-        candidates.push({ runtimeName, entry, version: entry.version && entry.version.name });
+        javaBuilds.push({ runtimeName, entry, version: entry.version && entry.version.name });
       }
     }
-    const exact = candidates.filter((c) => String(c.version || '').startsWith(`${major}.`) || String(c.version || '').includes(`+${major}`));
+    const exact = javaBuilds.filter((c) => String(c.version || '').startsWith(`${major}.`) || String(c.version || '').includes(`+${major}`));
     const preferred = exact.find((c) => c.runtimeName === 'java-runtime-gamma')
       || exact.find((c) => c.runtimeName === 'java-runtime-delta')
       || exact[0]
-      || candidates[0];
+      || javaBuilds[0];
     if (!preferred) throw new Error(`Не найдена Java ${major} для ${platformKey}`);
 
     const key = `${platformKey}-java${major}-${preferred.version}`.replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -395,7 +433,8 @@ class Downloads {
     const errors = await runPool(entries, 6, async ([rel, file]) => {
       const dest = safeJoin(targetDir, rel);
       if (file.downloads && file.downloads.raw) {
-        await downloadVerified(file.downloads.raw.url, dest, file.downloads.raw.sha1, { signal, retries: 3 });
+        // Java качается с адресов Mojang (или зеркала) обычным загрузчиком.
+        await downloadVerified(candidates(file.downloads.raw.url), dest, file.downloads.raw.sha1, { signal, retries: 3 });
       }
       if (file.executable && file.executable === true && this.platform !== 'win32') {
         await fsp.chmod(dest, 0o755).catch(() => {});

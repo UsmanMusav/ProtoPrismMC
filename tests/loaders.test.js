@@ -167,3 +167,31 @@ test('install с неизвестным загрузчиком падает с �
   const loaders = new Loaders({ cacheDir: tmpDir(), librariesDir: tmpDir(), fetchImpl: async () => jsonResponse({}) });
   await assert.rejects(() => loaders.install({ mcVersion: '1.21', loader: 'unknown' }), /Неизвестный загрузчик/);
 });
+
+test('ensureProfileLibraries дозаполняет записи Fabric без downloads', async () => {
+  const Loaders = require('../electron/core/loaders').Loaders;
+  const loaders = new Loaders({ cacheDir: '/tmp/pp-cache', librariesDir: '/tmp/pp-libs' });
+  const profile = {
+    id: 'fabric-loader-0.16.9-1.21.4',
+    libraries: [
+      { name: 'net.fabricmc:intermediary:1.21.4', url: 'https://maven.fabricmc.net/' },
+      { name: 'net.fabricmc:fabric-loader:0.16.9', url: 'https://maven.fabricmc.net/' },
+      { name: 'already:has:1', downloads: { artifact: { path: 'x/y.jar', url: 'https://example.com/y.jar' } } }
+    ]
+  };
+
+  await loaders.ensureProfileLibraries(profile);
+
+  const [inter, loader, untouched] = profile.libraries;
+  assert.equal(inter.downloads.artifact.path, 'net/fabricmc/intermediary/1.21.4/intermediary-1.21.4.jar');
+  assert.equal(
+    inter.downloads.artifact.url,
+    'https://maven.fabricmc.net/net/fabricmc/intermediary/1.21.4/intermediary-1.21.4.jar'
+  );
+  assert.equal(
+    loader.downloads.artifact.url,
+    'https://maven.fabricmc.net/net/fabricmc/fabric-loader/0.16.9/fabric-loader-0.16.9.jar'
+  );
+  // Уже полные записи не трогаем.
+  assert.equal(untouched.downloads.artifact.url, 'https://example.com/y.jar');
+});

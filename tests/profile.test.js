@@ -115,3 +115,49 @@ test('resolveProfile защищён от циклов и слишком длин
   }
   await assert.rejects(() => launcher.resolveProfile('loop-0'), /глубок/);
 });
+
+test('loadVersionJson восстанавливает потерянный профиль Fabric с зеркала', async () => {
+  const base = tmpDir();
+  const urls = [];
+  const profile = {
+    id: 'fabric-loader-0.16.9-1.21.4',
+    inheritsFrom: '1.21.4',
+    mainClass: 'net.fabricmc.loader.impl.launch.knot.KnotClient',
+    libraries: []
+  };
+  const launcher = new Launcher({
+    dirs: { cache: path.join(base, 'cache'), libraries: path.join(base, 'libraries'), assets: path.join(base, 'assets') },
+    fetchImpl: async (url) => {
+      urls.push(String(url));
+      return {
+        ok: true,
+        status: 200,
+        json: async () => profile,
+        text: async () => JSON.stringify(profile)
+      };
+    }
+  });
+
+  const id = 'fabric-loader-0.16.9-1.21.4';
+  // Ни локального профиля, ни записи в манифесте Mojang — только метаданные Fabric.
+  launcher.versions.getVersionJson = async () => {
+    throw new Error('Версия ' + id + ' не найдена в манифесте Mojang');
+  };
+
+  const json = await launcher.loadVersionJson(id);
+  assert.equal(json.mainClass, 'net.fabricmc.loader.impl.launch.knot.KnotClient');
+  assert.ok(urls.some((u) => u.includes('/versions/loader/1.21.4/0.16.9/profile/json')));
+  assert.ok(urls.some((u) => u.includes('bmclapi')), 'используется зеркало, если официальный адрес недоступен');
+  // Профиль сохранён рядом с версией — следующий запуск возьмёт его с диска.
+  const saved = path.join(base, 'cache', 'versions', id, `${id}.json`);
+  assert.ok(fs.existsSync(saved));
+  assert.equal(JSON.parse(fs.readFileSync(saved, 'utf8')).id, id);
+});
+
+test('loadVersionJson: без профиля и без сети — понятная подсказка вместо «не найдена в манифесте»', async () => {
+  const launcher = makeLauncher();
+  await assert.rejects(
+    () => launcher.loadVersionJson('fabric-loader-0.16.9-1.21.4'),
+    /выберите загрузчик заново/i
+  );
+});

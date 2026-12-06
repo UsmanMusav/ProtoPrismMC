@@ -147,22 +147,34 @@ function createMock() {
         instances.push(instance);
         return ok(instance);
       },
-      update: ({ id, patch }) => {
-        const instance = instances.find((i) => i.id === id);
-        Object.assign(instance, patch, patch.memory ? { memory: { ...instance.memory, ...patch.memory } } : {});
+      // Мост вызывает update(id, patch) — как в preload.js (Electron).
+      // Раньше здесь ждали { id, patch }, и в демо «Изменить» не работало.
+      update: (id, patch) => {
+        const key = typeof id === 'object' && id !== null ? id.id : id;
+        const changes = (typeof id === 'object' && id !== null ? id.patch : patch) || {};
+        const instance = instances.find((i) => i.id === key);
+        if (!instance) return { ok: false, error: 'Сборка не найдена' };
+        Object.assign(
+          instance,
+          changes,
+          changes.memory ? { memory: { ...(instance.memory || memory), ...changes.memory } } : {}
+        );
         return ok(instance);
       },
-      remove: ({ id }) => {
-        const index = instances.findIndex((i) => i.id === id);
+      remove: (id, opts = {}) => {
+        const key = typeof id === 'object' && id !== null ? id.id : id;
+        const index = instances.findIndex((i) => i.id === key);
         if (index >= 0) instances.splice(index, 1);
-        return ok({ ok: true });
+        return ok({ ok: true, deleteFiles: Boolean(opts && opts.deleteFiles) });
       },
-      duplicate: (id) => ok(instances[0]),
+      duplicate: (id) => ok(instances.find((i) => i.id === id) || instances[0]),
       openFolder: () => ok({ path: '~/ProtoPrismMC/instances/demo/minecraft' }),
       installLoader: async (id) => {
         // Задержка ~2.5 с: в демо видно таймер и статус установки.
         await delay(null, 2500);
-        return ok({ id, loader: 'fabric' });
+        const instance = instances.find((i) => i.id === id);
+        if (instance) instance.loaderInstalled = true;
+        return ok({ id, loader: (instance && instance.loader) || 'fabric' });
       }
     },
     mods: {

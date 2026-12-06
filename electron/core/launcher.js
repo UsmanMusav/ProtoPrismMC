@@ -10,7 +10,8 @@ const path = require('path');
 const { spawn: nodeSpawn } = require('child_process');
 
 const { Downloads } = require('./downloads');
-const { readJson, writeJson, fileExists, download, fetchWithTimeout } = require('./util');
+const { readJson, writeJson, fileExists, download, fetchWithTimeout, fetchFirst, looksLikeArchive } = require('./util');
+const { candidates } = require('./mirrors');
 const { Versions } = require('./versions');
 const { buildJvmArgs, buildGameArgs, osName, hasClasspath } = require('./rules');
 
@@ -57,9 +58,45 @@ class Launcher {
     const local = path.join(this.versionDir(ref), `${ref}.json`);
     const data = await readJson(local, null);
     if (data) return data;
-    const json = await this.versions.getVersionJson(ref);
+
+    // Профиль загрузчика мог быть удалён (антивирус, ручная чистка, сбой
+    // записи). Восстанавливаем его сами, иначе запуск падает с «не удаётся
+    // найти Fabric Loader».
+    const rebuilt = await this.rebuildProfile(ref).catch(() => null);
+    if (rebuilt) return rebuilt;
+
+    const json = await this.versions.getVersionJson(ref).catch((err) => {
+      throw new Error(
+        `Не удалось найти версию «${ref}»: файл профиля отсутствует, а скачать его не получилось (${err.message}). ` +
+          'В настройках сборки выберите загрузчик заново — лаунчер установит профиль с зеркала.'
+      );
+    });
     await writeJson(local, json);
     return json;
+  }
+
+  /**
+   * Заново собирает профиль загрузчика по его id:
+   * `fabric-loader-<loader>-<mc>`, `<mc>-<forge>-forge`, `neoforge-<ver>`.
+   * Данные берутся из метаданных Fabric или из установщика Forge.
+   */
+  async rebuildProfile(ref) {
+    const id = String(ref || '');
+    const fabric = id.match(/^fabric-loader-(.+)-([0-9][^/]*)$/);
+    if (fabric) {
+      const [, loaderVersion, mcVersion] = fabric;
+      const urls = [
+        'https://meta.fabricmc.net/v2',
+        'https://meta2.fabricmc.net/v2'
+      ].flatMap((meta) =>
+        candidates(`${meta}/versions/loader/${encodeURIComponent(mcVersion)}/${encodeURIComponent(loaderVersion)}/profile/json`)
+      );
+      const profile = await fetchFirst(urls, { fetchImpl: this.fetchImpl, timeout: 15000 });
+      profile.id = id;
+      await writeJson(path.join(this.versionDir(id), `${id}.json`), profile);
+      return profile;
+    }
+    return null;
   }
 
   /**
@@ -130,7 +167,7 @@ class Launcher {
     }
 
     const dest = path.join(dir, 'authlib-injector.jar');
-    await download(url, dest, { retries: 1 });
+    await download(url, dest, { retries: 1, fetchImpl: this.fetchImpl });
     return dest;
   }
 
@@ -196,6 +233,11 @@ class Launcher {
       });
     }
 
+    // Главный класс лежит в jar'ах загрузчика. Если jar нет или он битый
+    // (провайдер отдал страницу вместо файла), Java скажет «Could not find or
+    // load main class ...KnotClient» — лучше объяснить это сразу.
+    await this.assertMainClassAvailable(profile, ensured.classpath);
+
     const jvm = buildJvmArgs(profile, tokens, { osName: osName() });
     // System properties (-D...) из профиля не дублируем: берём первый вариант.
     const propKeys = new Set(jvm.map((a) => (a.startsWith('-D') ? a.split('=')[0] : null)).filter(Boolean));
@@ -258,6 +300,41 @@ class Launcher {
       classpath: ensured.classpath,
       nativesDir: ensured.nativesDir
     };
+  }
+
+  /**
+   * Проверяет, что на classpath есть профиль загрузчика и архивы целые.
+   * Для ванильного клиента проверка не нужна.
+   */
+  async assertMainClassAvailable(profile, classpath) {
+    const mainClass = String(profile.mainClass || '');
+    const fromLoader = /fabric|quilt|forge|knot/i.test(mainClass);
+    if (!fromLoader) return;
+
+    const list = Array.isArray(classpath) ? classpath : [];
+    const loaderJar = list.find((file) => /fabric-loader-\d|fabric-loader\.jar|forge.*\.jar|quilt.*\.jar/i.test(path.basename(file)));
+    if (!loaderJar) {
+      throw new Error(
+        'В папке библиотек нет jar загрузчика — профиль установлен не полностью. ' +
+          'Откройте настройки сборки, выберите загрузчик заново и повторите запуск.'
+      );
+    }
+
+    for (const file of list) {
+      if (!file.endsWith('.jar')) continue;
+      if (!(await fileExists(file))) {
+        throw new Error(`Файл библиотеки пропал: ${path.basename(file)}. Запустите игру ещё раз — лаунчер докачает его.`);
+      }
+      if (!(await looksLikeArchive(file))) {
+        // Удаляем испорченный файл, чтобы следующая попытка скачала его заново
+        // (уже с зеркала).
+        await fsp.unlink(file).catch(() => {});
+        throw new Error(
+          `Файл «${path.basename(file)}» повреждён: вместо архива скачалась страница провайдера. ` +
+            'Нажмите «Играть» ещё раз — лаунчер загрузит его с зеркала.'
+        );
+      }
+    }
   }
 
   /** Спавн процесса игры. */

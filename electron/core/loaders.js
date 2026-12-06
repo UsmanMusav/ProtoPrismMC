@@ -11,6 +11,7 @@ const path = require('path');
 const AdmZip = require('adm-zip');
 
 const { writeJson, fileExists, download, runPool, fetchWithTimeout, fetchFirst } = require('./util');
+const { candidates } = require('./mirrors');
 const { safeJoin } = require('./downloads');
 
 const ENDPOINTS = {
@@ -156,15 +157,15 @@ class Loaders {
         : loaders.find((l) => l.stable) || loaders[0];
       if (!picked) throw new InstallError(`Для Minecraft ${mcVersion} нет Fabric. Проверьте версию.`);
       const id = `fabric-loader-${picked.version}-${mcVersion}`;
-      const profile = await getJsonAny(
-        this.fetchImpl,
-        ENDPOINTS.fabric.metaMirrors.map(
-          (meta) => `${meta}/versions/loader/${encodeURIComponent(mcVersion)}/${encodeURIComponent(picked.version)}/profile/json`
-        ),
-        {},
-        this.timeout
+      const profileUrls = ENDPOINTS.fabric.metaMirrors.flatMap(
+        (meta) => candidates(`${meta}/versions/loader/${encodeURIComponent(mcVersion)}/${encodeURIComponent(picked.version)}/profile/json`)
       );
+      const profile = await getJsonAny(this.fetchImpl, profileUrls, {}, this.timeout);
       profile.id = id;
+
+      // В профиле Fabric есть записи без downloads (intermediary, сам loader).
+      // Без них classpath неполный — Fabric не найдёт свой главный класс.
+      await this.ensureProfileLibraries(profile).catch(() => {});
       await this.writeProfile(id, profile);
       return { id, jsonPath: path.join(this.versionDir(id), `${id}.json`), loader: 'fabric', loaderVersion: picked.version };
     }
@@ -186,6 +187,40 @@ class Loaders {
     }
 
     throw new InstallError(`Неизвестный загрузчик: ${loader}`);
+  }
+
+  /**
+   * Дозаполняет профиль загрузчика: у записей без `downloads` путь и адрес
+   * собираются из maven-координат (net.fabricmc:intermediary, fabric-loader).
+   * Часть файлов (intermediary, loader) не входит в список библиотек клиента,
+   * поэтому их нужно скачать отдельно.
+   */
+  async ensureProfileLibraries(profile) {
+    const libs = Array.isArray(profile.libraries) ? profile.libraries : [];
+    let changed = false;
+    for (const lib of libs) {
+      if (lib.downloads && lib.downloads.artifact) continue;
+      const coords = String(lib.name || '').split(':');
+      if (coords.length < 3) continue;
+      const [group, artifact, version] = coords;
+      const classifier = coords[3];
+      const file = `${artifact}-${version}${classifier ? `-${classifier}` : ''}.jar`;
+      const rel = `${group.replace(/\./g, '/')}/${artifact}/${version}/${file}`;
+      const base = lib.url || (group.startsWith('net.fabricmc') || group.startsWith('org.ow2.asm')
+        ? 'https://maven.fabricmc.net/'
+        : 'https://libraries.minecraft.net/');
+      lib.downloads = {
+        artifact: {
+          path: rel,
+          url: `${String(base).replace(/\/?$/, '/')}${rel}`,
+          size: lib.size
+        }
+      };
+      if (lib.sha1) lib.downloads.artifact.sha1 = lib.sha1;
+      changed = true;
+    }
+    if (changed) return true;
+    return false;
   }
 
   async writeProfile(id, json) {

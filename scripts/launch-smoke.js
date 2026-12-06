@@ -26,8 +26,15 @@ async function main() {
   const assetData = Buffer.from('asset-bytes');
   const assetHash = sha1(assetData);
 
-  const clientJar = Buffer.from('client-jar-bytes');
-  const libJar = Buffer.from('library-jar-bytes');
+  // Настоящие zip-файлы: лаунчер проверяет, что jar не подменён заглушкой.
+  const AdmZip = require('adm-zip');
+  const makeJar = (tag) => {
+    const zip = new AdmZip();
+    zip.addFile(`${tag}.txt`, Buffer.from(tag));
+    return zip.toBuffer();
+  };
+  const clientJar = makeJar('client-jar-bytes');
+  const libJar = makeJar('library-jar-bytes');
   const nativeJarPath = path.join(base, 'natives-src.jar');
   {
     const AdmZip = require('adm-zip');

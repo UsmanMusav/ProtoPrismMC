@@ -8,7 +8,16 @@ const path = require('path');
 const http = require('http');
 const crypto = require('crypto');
 
+const AdmZip = require('adm-zip');
+
 const { Launcher } = require('../electron/core/launcher');
+
+/** Настоящий zip: лаунчер проверяет, что jar не подменён заглушкой. */
+function makeJar(tag) {
+  const zip = new AdmZip();
+  zip.addFile(`${tag}.txt`, Buffer.from(tag));
+  return zip.toBuffer();
+}
 
 function tmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'ml-launch-'));
@@ -33,8 +42,8 @@ async function startServer(files) {
 
 test('prepare собирает команду запуска: память, classpath, аргументы, gameDir', async () => {
   const base = tmpDir();
-  const client = Buffer.from('client-binary');
-  const lib = Buffer.from('library-binary');
+  const client = makeJar('client-binary');
+  const lib = makeJar('library-binary');
   const { server, base: url } = await startServer({
     '/client.jar': client,
     '/lib.jar': lib
@@ -65,7 +74,8 @@ test('prepare собирает команду запуска: память, clas
 
   const launcher = new Launcher({
     dirs,
-    fetchImpl: async () => ({ ok: false, status: 404, json: async () => ({}) }),
+    // Загрузки идут на локальный сервер из теста, а к Mojang обращений нет.
+    fetchImpl: (target, options) => fetch(target, options),
     spawnImpl: () => { throw new Error('не должен спавниться'); }
   });
 
@@ -100,7 +110,7 @@ test('prepare собирает команду запуска: память, clas
 
 test('prepare добавляет authlib-injector для Ely.by и не добавляет для офлайна', async () => {
   const base = tmpDir();
-  const client = Buffer.from('client');
+  const client = makeJar('client');
   const { server, base: url } = await startServer({ '/client.jar': client });
   const dirs = { cache: path.join(base, 'cache'), libraries: path.join(base, 'libs'), assets: path.join(base, 'assets') };
   fs.mkdirSync(path.join(dirs.cache, 'versions', '1.8.9'), { recursive: true });
@@ -111,7 +121,7 @@ test('prepare добавляет authlib-injector для Ely.by и не доба
     minecraftArguments: '--username ${auth_player_name} --gameDir ${game_directory}'
   }));
 
-  const launcher = new Launcher({ dirs, fetchImpl: async () => ({ ok: false, status: 404, json: async () => ({}) }) });
+  const launcher = new Launcher({ dirs, fetchImpl: (target, options) => fetch(target, options) });
   launcher.getInjector = async () => '/agent/authlib-injector.jar';
 
   const online = await launcher.prepare({
@@ -135,7 +145,7 @@ test('prepare добавляет authlib-injector для Ely.by и не доба
 
 test('launch спавнит процесс с собранными аргументами и отдаёт exit', async () => {
   const base = tmpDir();
-  const client = Buffer.from('client');
+  const client = makeJar('client');
   const { server, base: url } = await startServer({ '/client.jar': client });
   const dirs = { cache: path.join(base, 'cache'), libraries: path.join(base, 'libs'), assets: path.join(base, 'assets') };
   fs.mkdirSync(path.join(dirs.cache, 'versions', '1.20.1'), { recursive: true });
@@ -164,7 +174,7 @@ test('launch спавнит процесс с собранными аргуме�
 
   const launcher = new Launcher({
     dirs,
-    fetchImpl: async () => ({ ok: false, status: 404, json: async () => ({}) }),
+    fetchImpl: (target, options) => fetch(target, options),
     spawnImpl: (cmd, args, opts) => {
       spawned.push({ cmd, args, opts });
       return fakeChild();
@@ -202,7 +212,7 @@ test('launch спавнит процесс с собранными аргуме�
 
 test('dryRun не запускает процесс, но возвращает команду', async () => {
   const base = tmpDir();
-  const client = Buffer.from('client');
+  const client = makeJar('client');
   const { server, base: url } = await startServer({ '/client.jar': client });
   const dirs = { cache: path.join(base, 'cache'), libraries: path.join(base, 'libs'), assets: path.join(base, 'assets') };
   fs.mkdirSync(path.join(dirs.cache, 'versions', '1.20.1'), { recursive: true });
@@ -214,7 +224,7 @@ test('dryRun не запускает процесс, но возвращает �
   }));
   const launcher = new Launcher({
     dirs,
-    fetchImpl: async () => ({ ok: false, status: 404, json: async () => ({}) }),
+    fetchImpl: (target, options) => fetch(target, options),
     spawnImpl: () => { throw new Error('спавн запрещён'); }
   });
   const result = await launcher.launch({

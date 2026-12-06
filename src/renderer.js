@@ -423,6 +423,7 @@ function openEditInstance(id) {
   }
   select.value = max;
   $('#edit-hint').textContent = `${instance.version} · ${loaderLabel(instance.loader)}${instance.loaderVersion ? ' ' + instance.loaderVersion : ''}`;
+  $('#btn-edit-reinstall').hidden = !instance.loader || instance.loader === 'vanilla';
   $('#edit-error').textContent = '';
   $('#modal-edit').hidden = false;
   $('#edit-name').focus();
@@ -434,6 +435,41 @@ function closeEditModal() {
   $('#modal-edit').hidden = true;
 }
 
+/**
+ * Переустановка загрузчика: помогает, когда профиль версии потерялся или jar
+ * скачались битыми («не удаётся найти Fabric Loader»). Флаг обнуляем, чтобы
+ * main.js собрал профиль заново.
+ */
+async function reinstallLoader() {
+  if (!editingId) return;
+  const instance = state.instances.find((i) => i.id === editingId);
+  if (!instance) return;
+  if (!instance.loader || instance.loader === 'vanilla') {
+    $('#edit-error').textContent = 'В этой сборке нет загрузчика — выберите Fabric или Forge при создании.';
+    return;
+  }
+
+  const btn = $('#btn-edit-reinstall');
+  const label = loaderLabel(instance.loader);
+  btn.disabled = true;
+  btn.textContent = `Устанавливаю ${label}…`;
+  $('#edit-error').textContent = '';
+
+  try {
+    await call(api.instances.update(editingId, { loaderInstalled: false }));
+    await call(api.instances.installLoader(editingId), `Не удалось установить ${label}`);
+    await loadInstances();
+    toast(`${label} переустановлен`, 'success');
+    closeEditModal();
+  } catch (err) {
+    $('#edit-error').textContent = err.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Переустановить загрузчик';
+  }
+}
+
+$('#btn-edit-reinstall').addEventListener('click', reinstallLoader);
 $('#btn-edit-cancel').addEventListener('click', closeEditModal);
 $('#modal-edit').addEventListener('click', (e) => {
   if (e.target.id === 'modal-edit') closeEditModal();
