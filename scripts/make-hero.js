@@ -47,13 +47,13 @@ const svg = `<?xml version="1.0" encoding="UTF-8"?>
     ${['Играть', 'Сборка', 'Настройки']
       .map((label, i) => {
         const y = 86 + i * 36;
-        const active = i === 1;
+        const active = i === 0;
         return `<rect x="16" y="${y}" width="208" height="30" rx="6" fill="${active ? 'rgba(63,157,99,0.14)' : 'transparent'}"/>
     <text x="28" y="${y + 20}" font-family="Segoe UI, sans-serif" font-size="13" font-weight="${active ? 600 : 400}" fill="${active ? '#e6e8ec' : '#9aa1ad'}">${label}</text>`;
       })
       .join('\n    ')}
 
-    <!-- Плашка аккаунта -->
+    <!-- Аккаунт -->
     <rect x="16" y="742" width="208" height="54" rx="8" fill="#1e2128" stroke="#2c3038"/>
     <rect x="26" y="752" width="32" height="32" rx="7" fill="#24272f" stroke="#2c3038"/>
     <text x="36" y="773" font-family="Segoe UI, sans-serif" font-size="13" font-weight="600" fill="#e6e8ec">P</text>
@@ -62,65 +62,78 @@ const svg = `<?xml version="1.0" encoding="UTF-8"?>
     <text x="196" y="776" font-family="Segoe UI, sans-serif" font-size="15" fill="#9aa1ad">›</text>
 
     <!-- Заголовок -->
-    <text x="272" y="60" font-family="Segoe UI, sans-serif" font-size="26" font-weight="600" fill="#e6e8ec">Сборка</text>
-    <text x="272" y="84" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">Sodium+ · Minecraft 1.21.4 · Fabric</text>
-    <rect x="1064" y="34" width="184" height="36" rx="7" fill="#15171c" stroke="#3a3f49"/>
-    <text x="1080" y="57" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#e6e8ec">Sodium+</text>
-    <text x="1228" y="57" text-anchor="end" font-family="Segoe UI, sans-serif" font-size="11" fill="#9aa1ad">▾</text>
+    <text x="272" y="60" font-family="Segoe UI, sans-serif" font-size="26" font-weight="600" fill="#e6e8ec">Играть</text>
+    <text x="272" y="84" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">Minecraft 1.21.5 · Vanilla</text>
+    <rect x="1098" y="34" width="150" height="36" rx="9" fill="#3f9d63"/>
+    <text x="1173" y="57" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="13" font-weight="600" fill="#ffffff">Новая сборка</text>
 
-    <!-- Левое меню разделов -->
-    <rect x="272" y="112" width="210" height="404" rx="10" fill="#1e2128" stroke="#2c3038"/>
-    ${[
-      ['Моды', '12', false],
-      ['Ресурспаки', '4', true],
-      ['Шейдеры', '2', false]
-    ]
-      .map(([label, count, active], i) => {
-        const y = 122 + i * 38;
-        return `<rect x="280" y="${y}" width="194" height="32" rx="7" fill="${active ? 'rgba(63,157,99,0.14)' : 'transparent'}"/>
-    <text x="292" y="${y + 21}" font-family="Segoe UI, sans-serif" font-size="13" font-weight="${active ? 600 : 400}" fill="${active ? '#e6e8ec' : '#9aa1ad'}">${label}</text>
-    <text x="462" y="${y + 21}" text-anchor="end" font-family="Segoe UI, sans-serif" font-size="11.5" fill="${active ? '#52b678' : '#9aa1ad'}">${count}</text>`;
-      })
-      .join('\n    ')}
-    <line x1="286" y1="244" x2="468" y2="244" stroke="#2c3038"/>
-    <text x="292" y="276" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">Открыть папку</text>
-    <text x="292" y="304" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">Настройки сборки</text>
-
-    <!-- Заголовок раздела -->
-    <text x="500" y="140" font-family="Segoe UI, sans-serif" font-size="17" font-weight="600" fill="#e6e8ec">Ресурспаки</text>
-    <rect x="946" y="118" width="136" height="32" rx="7" fill="none" stroke="#3a3f49"/>
-    <text x="1014" y="139" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">Добавить файл</text>
-    <rect x="1090" y="118" width="158" height="32" rx="7" fill="#3f9d63"/>
-    <text x="1169" y="139" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="500" fill="#ffffff">Найти в Modrinth</text>
-
-    <!-- Таблица файлов -->
-    <rect x="500" y="168" width="748" height="348" rx="10" fill="#1e2128" stroke="#2c3038"/>
-    <rect x="500" y="168" width="748" height="34" rx="10" fill="#1a1d23"/>
-    <text x="516" y="190" font-family="Segoe UI, sans-serif" font-size="11" fill="#9aa1ad" letter-spacing="0.5">НАЗВАНИЕ</text>
-    <text x="1132" y="190" text-anchor="end" font-family="Segoe UI, sans-serif" font-size="11" fill="#9aa1ad" letter-spacing="0.5">РАЗМЕР</text>
-    <line x1="500" y1="202" x2="1248" y2="202" stroke="#2c3038"/>
+    <!-- Список сборок -->
+    <text x="272" y="124" font-family="Segoe UI, sans-serif" font-size="12" font-weight="600" fill="#9aa1ad" letter-spacing="0.8">МОИ СБОРКИ</text>
+    <text x="905" y="124" text-anchor="end" font-family="Segoe UI, sans-serif" font-size="12" fill="#9aa1ad">3</text>
 
     ${[
-      ['Faithful 32x.zip', '1.8 МБ', true],
-      ['Fresh Animations.zip', '4.2 МБ', true],
-      ['Bare Bones.zip', '980 КБ', false],
-      ['stay-true-1.21.zip', '12.4 МБ', true]
+      ['В', 'Ванильная 1.21.5', '1.21.5 · Vanilla', '0 мод.', false],
+      ['C', 'Create 1.20.1', '1.20.1 · Forge 47.4.0', '3 мод.', false],
+      ['S', 'Sodium+', '1.21.4 · Fabric 0.16.9', '5 мод.', true]
     ]
-      .map(([name, size, on], i) => {
-        const y = 236 + i * 42;
-        return `<line x1="500" y1="${y + 18}" x2="1248" y2="${y + 18}" stroke="#2c3038"/>
-    <rect x="514" y="${y - 2}" width="16" height="16" rx="4" fill="${on ? '#3f9d63' : '#15171c'}" stroke="${on ? '#3f9d63' : '#3a3f49'}"/>
-    ${on ? `<path d="M518 ${y + 6} l3 3 l6 -7" fill="none" stroke="#fff" stroke-width="2"/>` : ''}
-    <text x="546" y="${y + 11}" font-family="Segoe UI, sans-serif" font-size="13" fill="${on ? '#e6e8ec' : '#9aa1ad'}" text-decoration="${on ? 'none' : 'line-through'}">${name}</text>
-    <text x="1132" y="${y + 11}" text-anchor="end" font-family="Segoe UI, sans-serif" font-size="12" fill="#9aa1ad">${size}</text>
-    <text x="1222" y="${y + 11}" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="13" fill="#9aa1ad">✕</text>`;
+      .map(([letter, name, sub, mods, selected], i) => {
+        const y = 140 + i * 66;
+        return `<rect x="272" y="${y}" width="618" height="58" rx="10" fill="${selected ? 'rgba(63,157,99,0.14)' : '#1e2128'}" stroke="${selected ? 'rgba(63,157,99,0.45)' : '#2c3038'}"/>
+    <rect x="284" y="${y + 12}" width="34" height="34" rx="8" fill="#24272f" stroke="${selected ? 'rgba(63,157,99,0.45)' : '#3a3f49'}"/>
+    <text x="301" y="${y + 34}" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="14" font-weight="600" fill="${selected ? '#52b678' : '#e6e8ec'}">${letter}</text>
+    <text x="332" y="${y + 25}" font-family="Segoe UI, sans-serif" font-size="14" font-weight="600" fill="#e6e8ec">${name}</text>
+    <text x="332" y="${y + 43}" font-family="Segoe UI, sans-serif" font-size="12" fill="#9aa1ad">${sub}</text>
+    <text x="790" y="${y + 34}" text-anchor="end" font-family="Segoe UI, sans-serif" font-size="12" fill="#9aa1ad">${mods}</text>
+    <rect x="800" y="${y + 16}" width="78" height="26" rx="7" fill="#3f9d63"/>
+    <text x="839" y="${y + 33}" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="12" font-weight="600" fill="#ffffff">Играть</text>`;
       })
       .join('\n    ')}
+
+    <!-- Панель выбранной сборки -->
+    <rect x="906" y="140" width="342" height="404" rx="12" fill="#1e2128" stroke="#2c3038"/>
+    <rect x="922" y="156" width="40" height="40" rx="9" fill="#24272f" stroke="#3a3f49"/>
+    <text x="942" y="181" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="16" font-weight="600" fill="#e6e8ec">S</text>
+    <text x="974" y="170" font-family="Segoe UI, sans-serif" font-size="11" fill="#9aa1ad" letter-spacing="0.8">ВЫБРАННАЯ СБОРКА</text>
+    <text x="974" y="190" font-family="Segoe UI, sans-serif" font-size="18" font-weight="600" fill="#e6e8ec">Sodium+</text>
+
+    ${['Fabric 0.16.9', '5 модов', '6G ОЗУ']
+      .map((chip, i) => {
+        const x = 922 + chip.length * 6.4 * 0 + [0, 92, 158][i];
+        const w = [84, 58, 64][i];
+        return `<rect x="${x}" y="210" width="${w}" height="24" rx="12" fill="none" stroke="#3a3f49"/>
+    <text x="${x + w / 2}" y="226" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#9aa1ad">${chip}</text>`;
+      })
+      .join('\n    ')}
+
+    <!-- Свойства -->
+    <rect x="922" y="250" width="310" height="136" rx="9" fill="#2c3038"/>
+    ${[
+      ['Версия', 'Minecraft 1.21.4'],
+      ['Загрузчик', 'Fabric 0.16.9'],
+      ['Контент', '5 модов'],
+      ['Последний запуск', '3 дня назад']
+    ]
+      .map(([label, value], i) => {
+        const y = 250 + i * 34;
+        return `<rect x="923" y="${y + 1}" width="308" height="32" fill="#24272f"/>
+    <text x="935" y="${y + 21}" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">${label}</text>
+    <text x="1219" y="${y + 21}" text-anchor="end" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#e6e8ec">${value}</text>`;
+      })
+      .join('\n    ')}
+
+    <!-- Кнопки панели -->
+    <rect x="922" y="402" width="310" height="40" rx="9" fill="#3f9d63"/>
+    <text x="1077" y="427" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="14" font-weight="600" fill="#ffffff">▶  ИГРАТЬ</text>
+    <rect x="922" y="452" width="310" height="36" rx="9" fill="none" stroke="#3a3f49"/>
+    <text x="1077" y="475" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="13" fill="#e6e8ec">Папка сборки</text>
+    <text x="922" y="510" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">Готово к запуску</text>
+    <text x="922" y="532" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">Моды и ресурспаки</text>
+    <text x="1058" y="532" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">Настройки сборки</text>
 
     <!-- Журнал -->
-    <rect x="272" y="540" width="976" height="44" rx="10" fill="#1e2128" stroke="#2c3038"/>
-    <text x="296" y="567" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">Журнал запуска</text>
-    <text x="1224" y="567" text-anchor="end" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">▸</text>
+    <rect x="272" y="576" width="976" height="44" rx="10" fill="#1e2128" stroke="#2c3038"/>
+    <text x="296" y="603" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">Журнал запуска</text>
+    <text x="1224" y="603" text-anchor="end" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">▸</text>
   </g>
 </svg>
 `;

@@ -158,7 +158,7 @@ h3 { margin: 0; font-size: 15px; }
 .btn.ghost { background: transparent; }
 .btn.full { width: 100%; margin-top: 6px; }
 .btn.play {
-  display: inline-flex; align-items: center; gap: 10px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
   padding: 12px 28px;
   font-size: 15px; font-weight: 600;
   border: none;
@@ -182,19 +182,70 @@ h3 { margin: 0; font-size: 15px; }
 }
 .chip-btn:hover { border-color: var(--accent); }
 
-/* ---------- Карточка запуска ---------- */
-.play-card {
-  padding: 20px 22px;
+/* ---------- Главный экран: список сборок + панель ---------- */
+.home-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
+  align-items: start;
+}
+.home-list { min-width: 0; }
+.home-list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.home-list-head .section-title { margin-top: 0; }
+
+/* Панель выбранной сборки */
+.detail-panel {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
   border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--panel);
-  margin-bottom: 6px;
 }
-.play-top { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
-.play-info { min-width: 0; }
-.play-label { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.8px; }
-.play-card h2 { font-size: 24px; margin: 6px 0 10px; letter-spacing: -0.3px; }
-.play-bottom { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.detail-head { display: flex; align-items: center; gap: 12px; }
+.detail-icon {
+  width: 40px; height: 40px;
+  display: grid; place-items: center;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--panel-2);
+  font-size: 16px; font-weight: 600;
+  flex: none;
+}
+.detail-title { min-width: 0; }
+.detail-title h2 {
+  font-size: 18px; margin: 3px 0 0; letter-spacing: -0.2px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.play-label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; }
+
+.detail-props {
+  display: grid; gap: 1px;
+  border-radius: 9px; overflow: hidden;
+  background: var(--border);
+  border: 1px solid var(--border);
+}
+.prop {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 10px;
+  background: var(--panel-2);
+  font-size: 12.5px;
+}
+.prop-label { color: var(--muted); }
+.prop-value { color: var(--text); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.detail-actions { display: flex; flex-direction: column; gap: 8px; }
+.detail-actions .btn { width: 100%; justify-content: center; }
+.detail-actions .btn.play { padding: 11px 20px; font-size: 14px; }
+.detail-panel .launch-status { margin-top: -2px; }
+.detail-links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.detail-links .link { font-size: 12.5px; }
+.detail-links .link.danger:hover { color: var(--red); }
+.detail-links .link:disabled { opacity: 0.45; cursor: default; text-decoration: none; }
+
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
 .chip {
   display: inline-flex; align-items: center;
@@ -265,22 +316,33 @@ h3 { margin: 0; font-size: 15px; }
   color: var(--muted); border-color: var(--border); background: transparent;
 }
 
-.instance-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.instance-grid { display: flex; flex-direction: column; gap: 8px; }
 .instance-card {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 10px;
   background: var(--panel);
-  padding: 16px;
-  display: flex; flex-direction: column; gap: 10px;
-  transition: all 0.16s ease;
+  transition: border-color 0.14s ease, background 0.14s ease;
 }
-.instance-card:hover { border-color: var(--border-strong); cursor: pointer; }
-.instance-card.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-line); }
-.instance-card-head { display: flex; align-items: center; gap: 12px; }
-.instance-card h3 { font-size: 15px; }
-.instance-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; }
-.instance-actions .btn { padding: 6px 11px; font-size: 12px; font-weight: 500; border-radius: 7px; }
-.instance-actions .icon-btn { width: 28px; height: 28px; margin-left: auto; align-self: center; }
+.instance-card:hover { border-color: var(--border-strong); background: var(--panel-2); cursor: pointer; }
+.instance-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.instance-card.selected { border-color: var(--accent-line); background: var(--accent-soft); }
+.instance-icon {
+  width: 34px; height: 34px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--panel-2);
+  font-size: 14px; font-weight: 600;
+}
+.instance-card.selected .instance-icon { border-color: var(--accent-line); color: var(--accent-2); }
+.instance-card h3 { font-size: 14px; }
+.instance-info { min-width: 0; flex: 1; }
+.instance-info h3, .instance-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.instance-side { display: flex; align-items: center; gap: 10px; flex: none; }
+.instance-mods { color: var(--muted); font-size: 12px; }
+.instance-play { padding: 6px 14px; font-size: 12.5px; border-radius: 7px; }
 
 /* ---------- Формы ---------- */
 .input, .select {
@@ -534,7 +596,9 @@ select option { background: var(--panel-2); }
 @media (max-width: 1100px) {
   .two-cols, .account-layout { grid-template-columns: 1fr; }
   .instance-shell { grid-template-columns: 1fr; }
-  .play-top { flex-direction: column; align-items: flex-start; }
+  /* На узком окне панель уходит под список. */
+  .home-layout { grid-template-columns: 1fr; }
+  .detail-panel { position: static; }
 }
 
 /* Статус создания сборки */

@@ -267,9 +267,9 @@ async function loadVersions(force = false) {
 
 function instanceChips(instance) {
   if (!instance) return '';
+  // Версия отдельным чипом не нужна: она есть в свойствах панели.
   const chips = [
-    `<span class="chip accent">${escapeHtml(instance.version)}</span>`,
-    `<span class="chip">${escapeHtml(loaderLabel(instance.loader))}${instance.loaderVersion ? ` ${escapeHtml(instance.loaderVersion)}` : ''}</span>`,
+    `<span class="chip accent">${escapeHtml(loaderLabel(instance.loader))}${instance.loaderVersion ? ` ${escapeHtml(instance.loaderVersion)}` : ''}</span>`,
     `<span class="chip">${instance.modsCount || 0} модов</span>`,
     `<span class="chip">${escapeHtml(instance.memory ? instance.memory.max : '4G')} ОЗУ</span>`
   ];
@@ -279,17 +279,39 @@ function instanceChips(instance) {
 function renderHero() {
   const instance = state.instances.find((i) => i.id === state.activeInstanceId) || state.instances[0] || null;
   const folderBtn = $('#btn-open-folder');
+  const panel = state.instances.length ? 'ready' : 'empty';
+  $$('.detail-actions .btn, .detail-links .link').forEach((el) => {
+    if (el.id === 'btn-play') return;
+    el.disabled = panel === 'empty';
+  });
+
   if (instance) {
     state.activeInstanceId = instance.id;
     $('#active-instance-name').textContent = instance.name;
     $('#active-instance-chips').innerHTML = instanceChips(instance);
     $('#home-subtitle').textContent = `Minecraft ${instance.version} · ${loaderLabel(instance.loader)}`;
+    $('#active-instance-letter').textContent = instance.name.slice(0, 1).toUpperCase();
+
+    $('#active-version').textContent = `Minecraft ${instance.version}`;
+    $('#active-loader').textContent = `${loaderLabel(instance.loader)}${instance.loaderVersion ? ` ${instance.loaderVersion}` : ''}`;
+    $('#active-content').textContent = instance.modsCount ? `${instance.modsCount} модов` : 'Без модов';
+    $('#active-last-played').textContent = instance.lastPlayed ? timeAgo(instance.lastPlayed) : 'Ещё не запускалась';
+
     folderBtn.hidden = false;
     folderBtn.dataset.folder = instance.id;
+    ['#btn-active-mods', '#btn-active-edit', '#btn-active-delete'].forEach((sel) => {
+      const el = $(sel);
+      if (el) el.dataset.instance = instance.id;
+    });
   } else {
     $('#active-instance-name').textContent = 'Сборок пока нет';
     $('#active-instance-chips').innerHTML = '';
+    $('#active-instance-letter').textContent = '?';
     $('#home-subtitle').textContent = 'Создайте первую сборку';
+    ['#active-version', '#active-loader', '#active-content', '#active-last-played'].forEach((sel) => {
+      const el = $(sel);
+      if (el) el.textContent = '—';
+    });
     folderBtn.hidden = true;
   }
   updatePlayAvailability();
@@ -304,29 +326,28 @@ function renderInstances() {
       <div class="muted small">Создайте первую — выберите версию и загрузчик.</div>
       <button class="btn primary" data-new-instance>Создать сборку</button>
     </div>`;
+    const emptyCount = $('#instance-count');
+    if (emptyCount) emptyCount.textContent = '';
     renderHero();
     return;
   }
 
   grid.innerHTML = state.instances.map((instance) => `
-    <div class="instance-card ${instance.id === state.activeInstanceId ? 'selected' : ''}" data-instance="${escapeHtml(instance.id)}">
-      <div class="instance-card-head">
-        <div class="instance-icon">${escapeHtml(instance.name.slice(0, 1).toUpperCase())}</div>
-        <div class="instance-info">
-          <h3>${escapeHtml(instance.name)}</h3>
-          <div class="instance-sub">${escapeHtml(instance.version)} · ${escapeHtml(loaderLabel(instance.loader))}${instance.loaderVersion ? ' ' + escapeHtml(instance.loaderVersion) : ''}</div>
-        </div>
-        ${instance.id === state.activeInstanceId ? '<span class="badge accent">выбрана</span>' : ''}
+    <div class="instance-card ${instance.id === state.activeInstanceId ? 'selected' : ''}" data-instance="${escapeHtml(instance.id)}" role="button" tabindex="0">
+      <div class="instance-icon">${escapeHtml(instance.name.slice(0, 1).toUpperCase())}</div>
+      <div class="instance-info">
+        <h3>${escapeHtml(instance.name)}</h3>
+        <div class="instance-sub">${escapeHtml(instance.version)} · ${escapeHtml(loaderLabel(instance.loader))}${instance.loaderVersion ? ' ' + escapeHtml(instance.loaderVersion) : ''}</div>
       </div>
-      <div class="instance-sub">${instance.modsCount || 0} модов · ${escapeHtml(timeAgo(instance.lastPlayed))}</div>
-      <div class="instance-actions">
-        <button class="btn primary" data-play="${escapeHtml(instance.id)}">Играть</button>
-        <button class="btn ghost" data-mods="${escapeHtml(instance.id)}">Моды</button>
-        <button class="btn ghost" data-edit="${escapeHtml(instance.id)}">Изменить</button>
-        <button class="icon-btn" data-delete="${escapeHtml(instance.id)}" title="Удалить сборку">✕</button>
+      <div class="instance-side">
+        <span class="instance-mods">${instance.modsCount || 0} мод.</span>
+        <button class="btn primary instance-play" data-play="${escapeHtml(instance.id)}">Играть</button>
       </div>
     </div>
   `).join('');
+
+  const countEl = $('#instance-count');
+  if (countEl) countEl.textContent = `${state.instances.length}`;
 
   wireInstanceButtons();
   renderHero();
@@ -338,11 +359,22 @@ function selectedInstanceId() {
 }
 
 function wireInstanceButtons() {
-  $$('.instance-card').forEach((el) => el.addEventListener('click', (e) => {
-    if (e.target.closest('button')) return;
+  const selectCard = (el) => {
     state.activeInstanceId = el.dataset.instance;
     renderInstances();
-  }));
+  };
+  $$('.instance-card').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      selectCard(el);
+    });
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        selectCard(el);
+      }
+    });
+  });
 
   const folderBtn = $('#btn-open-folder');
   if (folderBtn && !folderBtn.dataset.wired) {
@@ -361,7 +393,7 @@ function wireInstanceButtons() {
   $$('[data-play]').forEach((btn) => btn.addEventListener('click', async (e) => {
     e.stopPropagation();
     state.activeInstanceId = btn.dataset.play;
-    renderHero();
+    renderInstances();
     await play(btn.dataset.play);
   }));
 
@@ -380,21 +412,39 @@ function wireInstanceButtons() {
   }));
 
   $$('[data-edit]').forEach((btn) => btn.addEventListener('click', () => openEditInstance(btn.dataset.edit)));
-
-  $$('[data-delete]').forEach((btn) => btn.addEventListener('click', async () => {
-    const instance = state.instances.find((i) => i.id === btn.dataset.delete);
-    if (!instance) return;
-    if (!window.confirm(`Удалить сборку «${instance.name}»?`)) return;
-    const deleteFiles = window.confirm('Удалить также файлы игры (миры, моды)?\nОК — удалить всё, Отмена — оставить папку.');
-    try {
-      await call(api.instances.remove(instance.id, { deleteFiles }));
-      toast('Сборка удалена');
-      await loadInstances();
-    } catch (err) {
-      toast(err.message, 'error');
-    }
-  }));
 }
+
+/* Действия панели выбранной сборки: открыть контент, настройки, удалить. */
+async function deleteInstance(id) {
+  const instance = state.instances.find((i) => i.id === id);
+  if (!instance) return;
+  if (!window.confirm(`Удалить сборку «${instance.name}»?`)) return;
+  const deleteFiles = window.confirm('Удалить также файлы игры (миры, моды)?\nОК — удалить всё, Отмена — оставить папку.');
+  try {
+    await call(api.instances.remove(instance.id, { deleteFiles }));
+    toast('Сборка удалена');
+    state.activeInstanceId = null;
+    await loadInstances();
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+}
+
+$('#btn-active-mods').addEventListener('click', () => {
+  const id = $('#btn-active-mods').dataset.instance || selectedInstanceId();
+  if (!id) return;
+  state.contentInstanceId = id;
+  state.contentKind = 'mod';
+  showPage('content');
+});
+$('#btn-active-edit').addEventListener('click', () => {
+  const id = $('#btn-active-edit').dataset.instance || selectedInstanceId();
+  if (id) openEditInstance(id);
+});
+$('#btn-active-delete').addEventListener('click', () => {
+  const id = $('#btn-active-delete').dataset.instance || selectedInstanceId();
+  if (id) deleteInstance(id);
+});
 
 async function loadInstances() {
   try {

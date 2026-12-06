@@ -52,30 +52,66 @@
           <button class="btn primary" id="btn-new-instance">Новая сборка</button>
         </header>
 
-        <div class="play-card">
-          <div class="play-top">
-            <div class="play-info">
-              <div class="play-label">Выбранная сборка</div>
-              <h2 id="active-instance-name">Сборок пока нет</h2>
-              <div class="chips" id="active-instance-chips"></div>
+        <div class="home-layout">
+          <!-- Список сборок -->
+          <div class="home-list">
+            <div class="home-list-head">
+              <h2 class="section-title">Мои сборки</h2>
+              <span class="muted small" id="instance-count"></span>
             </div>
-            <button class="btn play" id="btn-play"><span class="play-ico">▶</span><span id="btn-play-text">ИГРАТЬ</span></button>
+            <div class="instance-grid" id="instance-grid"></div>
           </div>
 
-          <div class="play-bottom">
-            <button class="btn ghost small-btn" id="btn-open-folder" hidden>Папка сборки</button>
-            <button class="btn ghost small-btn" id="btn-kill" hidden>Остановить игру</button>
+          <!-- Панель выбранной сборки -->
+          <aside class="detail-panel" id="active-panel">
+            <div class="detail-head">
+              <div class="detail-icon" id="active-instance-letter">?</div>
+              <div class="detail-title">
+                <div class="play-label">Выбранная сборка</div>
+                <h2 id="active-instance-name">Сборок пока нет</h2>
+              </div>
+            </div>
+
+            <div class="chips" id="active-instance-chips"></div>
+
+            <div class="detail-props">
+              <div class="prop">
+                <span class="prop-label">Версия</span>
+                <span class="prop-value" id="active-version">—</span>
+              </div>
+              <div class="prop">
+                <span class="prop-label">Загрузчик</span>
+                <span class="prop-value" id="active-loader">—</span>
+              </div>
+              <div class="prop">
+                <span class="prop-label">Контент</span>
+                <span class="prop-value" id="active-content">—</span>
+              </div>
+              <div class="prop">
+                <span class="prop-label">Последний запуск</span>
+                <span class="prop-value" id="active-last-played">—</span>
+              </div>
+            </div>
+
+            <div class="detail-actions">
+              <button class="btn play" id="btn-play"><span class="play-ico">▶</span><span id="btn-play-text">ИГРАТЬ</span></button>
+              <button class="btn ghost" id="btn-open-folder" hidden>Папка сборки</button>
+              <button class="btn ghost" id="btn-kill" hidden>Остановить игру</button>
+            </div>
+
+            <div class="progress" id="progress-wrap" hidden>
+              <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+              <div class="progress-text" id="progress-text">0%</div>
+            </div>
             <span class="launch-status" id="launch-status">Выберите сборку</span>
-          </div>
 
-          <div class="progress" id="progress-wrap" hidden>
-            <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
-            <div class="progress-text" id="progress-text">0%</div>
-          </div>
+            <div class="detail-links">
+              <button class="link" id="btn-active-mods">Моды и ресурспаки</button>
+              <button class="link" id="btn-active-edit">Настройки сборки</button>
+              <button class="link danger" id="btn-active-delete">Удалить</button>
+            </div>
+          </aside>
         </div>
-
-        <h3 class="section-title">Мои сборки</h3>
-        <div class="instance-grid" id="instance-grid"></div>
 
         <details class="log-block" id="log-card">
           <summary>Журнал запуска</summary>

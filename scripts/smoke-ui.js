@@ -69,6 +69,29 @@ function check(name, condition, extra = '') {
   check('чипы версии/загрузчика', $('#active-instance-chips').textContent.includes('модов'));
   check('нет лишних блоков на главной', !window.document.querySelector('#quick-version, .hero-right'), 'быстрый запуск/статистика убраны');
 
+  // Главный экран как в Prism/Pinecone: список сборок + панель выбранной.
+  check('две колонки на главной', Boolean($('.home-layout')), 'список + панель');
+  check('панель выбранной сборки', $('.detail-panel') === $('#active-panel'));
+  check('в панели показана версия', $('#active-version').textContent.includes('Minecraft'), $('#active-version').textContent);
+  check('в панели показан загрузчик', $('#active-loader').textContent.length > 0, $('#active-loader').textContent);
+  check('в панели есть действия', ['#btn-active-mods', '#btn-active-edit', '#btn-active-delete'].every((sel) => $(sel)));
+  check('карточка без кнопок «Моды/Изменить»', $$('.instance-card [data-mods], .instance-card [data-edit]').length === 0);
+  check('у карточки есть «Играть»', $$('.instance-card [data-play]').length === 3);
+
+  // Выбор другой сборки обновляет панель.
+  const second = window.document.querySelectorAll('.instance-card')[1];
+  second.click();
+  await sleep(80);
+  check('выбор карточки обновляет панель', $('#active-instance-name').textContent.includes('Create'), $('#active-instance-name').textContent);
+  check('подсвечена одна карточка', $$('.instance-card.selected').length === 1);
+
+  // «Моды и ресурспаки» из панели открывает нужный раздел.
+  $('#btn-active-mods').click();
+  await sleep(80);
+  check('панель открывает раздел сборки', $('#page-content').classList.contains('active'));
+  window.document.querySelector('[data-page="home"]').click();
+  await sleep(60);
+
   // Аккаунты
   check('аккаунт подставлен в сайдбар', $('#sidebar-name').textContent === 'ProtoPrism', $('#sidebar-name').textContent);
   window.document.querySelector('#sidebar-switch').click();
