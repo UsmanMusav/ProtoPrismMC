@@ -11,6 +11,7 @@ const { createMock } = require('../electron/core/mock');
 
 const ROOT = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(ROOT, 'src/index.html'), 'utf8');
+const styles = fs.readFileSync(path.join(ROOT, 'src/styles.css'), 'utf8');
 const renderer = fs.readFileSync(path.join(ROOT, 'src/renderer.js'), 'utf8');
 
 const errors = [];
@@ -31,6 +32,13 @@ const dom = new JSDOM(html, {
 });
 
 const { window } = dom;
+// Подключаем настоящий CSS: проверяем, что hidden реально скрывает элементы
+// (иначе модалка «Новая сборка» висит поверх лаунчера с самого старта).
+{
+  const style = window.document.createElement('style');
+  style.textContent = styles;
+  window.document.head.appendChild(style);
+}
 window.eval(renderer);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -45,6 +53,13 @@ function check(name, condition, extra = '') {
 
 (async () => {
   await sleep(400);
+
+  // При запуске ничего не должно висеть поверх интерфейса
+  const display = (sel) => window.getComputedStyle($(sel)).display;
+  check('модалка создания скрыта при запуске', display('#modal-create') === 'none', `display=${display('#modal-create')}`);
+  check('прогресс-бар скрыт при запуске', display('#progress-wrap') === 'none', `display=${display('#progress-wrap')}`);
+  check('статус создания скрыт при запуске', display('#create-status') === 'none', `display=${display('#create-status')}`);
+  check('тост скрыт при запуске', display('#toast') === 'none', `display=${display('#toast')}`);
 
   // Главная
   check('версии загружены в быстрый запуск', $$('#quick-version option').length >= 10, `${$$('#quick-version option').length} опций`);
@@ -100,7 +115,7 @@ function check(name, condition, extra = '') {
     await sleep(100);
     $('#btn-new-instance').click();
     await sleep(100);
-    check('модалка создания открыта', $('#modal-create').hidden === false);
+    check('модалка создания открыта', $('#modal-create').hidden === false && display('#modal-create') !== 'none', `display=${display('#modal-create')}`);
     check('статус создания скрыт до старта', $('#create-status').hidden === true);
     $('#create-name').value = 'Тестовая сборка';
     $('#create-loader').value = 'fabric';

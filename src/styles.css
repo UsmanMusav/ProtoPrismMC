@@ -19,6 +19,7 @@
 
 * { box-sizing: border-box; }
 
+
 html, body {
   height: 100%;
   margin: 0;
@@ -485,3 +486,10 @@ select option { background: #161a21; }
   flex-shrink: 0;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/*
+ * Атрибут hidden должен всегда побеждать: у .modal-backdrop, .progress,
+ * .create-status и других задан свой display, который иначе перебивал hidden —
+ * окно «Новая сборка» показывалось сразу при запуске лаунчера.
+ */
+[hidden] { display: none !important; }
