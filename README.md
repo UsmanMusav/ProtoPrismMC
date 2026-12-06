@@ -56,7 +56,23 @@ npm run preview    # сайт: http://localhost:4173/   демо лаунчер�
 Скриншот для сайта генерируется из SVG без браузера: `node scripts/make-hero.js`
 (`site/assets/hero-screenshot.svg`).
 
-## Сборка установщиков
+## Скачать готовый лаунчер
+
+Без установки Node.js — возьмите собранный файл:
+
+- **Windows 10/11 (x64):** `MatronixLauncher-2.0.0-Setup.exe`
+- **Linux:** `MatronixLauncher-2.0.0-Linux-x86_64.AppImage` (или `...-Linux-x86_64.tar.gz`)
+- **macOS 11+:** `MatronixLauncher-2.0.0-macOS-arm64.dmg` / `...-macOS-x64.dmg`
+
+Источники файлов:
+
+1. **GitHub Releases** — тег `v2.0.0` (постоянные прямые ссылки вида
+   `https://github.com/<owner>/<repo>/releases/download/v2.0.0/<файл>`).
+2. **Actions → нужный запуск → Artifacts** — у каждого прогона CI, хранятся 90 дней.
+3. **Ночная сборка** — ручной запуск workflow создаёт предварительный релиз `nightly`
+   с файлами всех платформ.
+
+Собрать самому:
 
 ```bash
 npm run dist:win     # NSIS-установщик для Windows x64

@@ -33,7 +33,6 @@
   "build": {
     "appId": "org.matronixlauncher",
     "productName": "MatronixLauncher",
-    "artifactName": "MatronixLauncher-${version}-${os}-${arch}.${ext}",
     "directories": {
       "output": "dist",
       "buildResources": "assets"
@@ -53,7 +52,8 @@
           ]
         }
       ],
-      "icon": "assets/icon.ico"
+      "icon": "assets/icon.ico",
+      "artifactName": "MatronixLauncher-${version}-Setup.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -67,14 +67,16 @@
         "tar.gz"
       ],
       "category": "Game",
-      "icon": "assets/icon.png"
+      "icon": "assets/icon.png",
+      "artifactName": "MatronixLauncher-${version}-Linux-${arch}.${ext}"
     },
     "mac": {
       "target": [
         "dmg"
       ],
       "category": "public.app-category.games",
-      "icon": "assets/icon.icns"
+      "icon": "assets/icon.icns",
+      "artifactName": "MatronixLauncher-${version}-macOS-${arch}.${ext}"
     }
   }
 }
