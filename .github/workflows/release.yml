@@ -84,6 +84,15 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
+      - name: Удалить старые файлы nightly
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/nightly" --jq '.assets[] | "\(.id) \(.name)"' 2>/dev/null \
+            | while read -r id name; do
+                echo "Удаляю прежний $name"
+                gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$id" || true
+              done
       - name: Опубликовать предварительный релиз
         uses: softprops/action-gh-release@v2
         with:
