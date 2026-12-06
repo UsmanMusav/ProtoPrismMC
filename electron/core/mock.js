@@ -45,7 +45,7 @@ function createMock() {
   };
 
   const accounts = [
-    { id: 'elyby:7c2b1e22a1b44de4aa77f1e32e5cb2a1', mode: 'elyby', username: 'Matronix', uuid: '7c2b1e22-a1b4-4de4-aa77-f1e32e5cb2a1', authServer: 'https://authserver.ely.by', active: true, hasToken: true }
+    { id: 'elyby:7c2b1e22a1b44de4aa77f1e32e5cb2a1', mode: 'elyby', username: 'ProtoPrism', uuid: '7c2b1e22-a1b4-4de4-aa77-f1e32e5cb2a1', authServer: 'https://authserver.ely.by', active: true, hasToken: true }
   ];
 
   const instances = [
@@ -73,8 +73,8 @@ function createMock() {
       info: () => ok({
         version: '2.0.0',
         platform: 'linux',
-        dir: '~/MatronixLauncher',
-        rootDir: '~/MatronixLauncher',
+        dir: '~/ProtoPrismMC',
+        rootDir: '~/ProtoPrismMC',
         electron: '33.2.0',
         node: '20.18.0',
         totalMemoryGb: 16,
@@ -146,7 +146,7 @@ function createMock() {
         return ok({ ok: true });
       },
       duplicate: (id) => ok(instances[0]),
-      openFolder: () => ok({ path: '~/MatronixLauncher/instances/demo/minecraft' }),
+      openFolder: () => ok({ path: '~/ProtoPrismMC/instances/demo/minecraft' }),
       installLoader: async (id) => {
         await delay(null, 600);
         return ok({ id, loader: 'fabric' });
@@ -231,9 +231,9 @@ if (typeof module !== 'undefined' && module.exports) {
 }
 
 // В браузере (npm run preview / GitHub Pages) мост создаётся сразу;
-// в Electron window.matronix уже есть из preload.js.
+// в Electron window.protoprism уже есть из preload.js.
 if (typeof window !== 'undefined') {
-  window.MatronixMock = createMock;
-  if (!window.matronix) window.matronix = createMock();
+  window.ProtoPrismMock = createMock;
+  if (!window.protoprism) window.protoprism = createMock();
 }
 

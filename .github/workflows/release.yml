@@ -61,7 +61,7 @@ jobs:
       - name: Артефакты
         uses: actions/upload-artifact@v4
         with:
-          name: MatronixLauncher-${{ matrix.artifact }}
+          name: ProtoPrismMC-${{ matrix.artifact }}
           path: |
             dist/*.exe
             dist/*.AppImage
@@ -95,10 +95,10 @@ jobs:
             Автоматическая сборка из ветки `${{ github.ref_name }}` (коммит ${{ github.sha }}).
 
             Файлы:
-            - `MatronixLauncher-*-Setup.exe` — установщик Windows 10/11 (x64)
-            - `MatronixLauncher-*-Linux-*.AppImage` — Linux (chmod +x и запустить)
-            - `MatronixLauncher-*-Linux-*.tar.gz` — портативная Linux-сборка
-            - `MatronixLauncher-*-macOS-*.dmg` — macOS 11+
+            - `ProtoPrismMC-*-Setup.exe` — установщик Windows 10/11 (x64)
+            - `ProtoPrismMC-*-Linux-*.AppImage` — Linux (chmod +x и запустить)
+            - `ProtoPrismMC-*-Linux-*.tar.gz` — портативная Linux-сборка
+            - `ProtoPrismMC-*-macOS-*.dmg` — macOS 11+
           files: |
             artifacts/*.exe
             artifacts/*.AppImage

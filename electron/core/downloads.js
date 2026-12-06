@@ -353,7 +353,7 @@ class Downloads {
     let lastError = null;
     for (const url of MANIFEST_URLS) {
       try {
-        const res = await this.fetchImpl(url, { headers: { 'User-Agent': 'MatronixLauncher/2.0' } });
+        const res = await this.fetchImpl(url, { headers: { 'User-Agent': 'ProtoPrismMC/2.0' } });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         data = await res.json();
         break;
@@ -390,7 +390,7 @@ class Downloads {
 
     onProgress({ phase: 'java', done: 0, total: 1, message: `Java ${preferred.version}` });
     const manifestRes = await this.fetchImpl(preferred.entry.manifest.url, {
-      headers: { 'User-Agent': 'MatronixLauncher/2.0' }
+      headers: { 'User-Agent': 'ProtoPrismMC/2.0' }
     });
     if (!manifestRes.ok) throw new Error(`HTTP ${manifestRes.status} при загрузке Java-манифеста`);
     const runtime = await manifestRes.json();

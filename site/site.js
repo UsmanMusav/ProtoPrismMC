@@ -1,12 +1,12 @@
 'use strict';
 
 /**
- * Сайт MatronixLauncher. Все данные — из публичного GitHub API:
+ * Сайт ProtoPrismMC. Все данные — из публичного GitHub API:
  * статистика репозитория и история релизов. Если API недоступен,
  * страница остаётся рабочей и ведёт на страницу релизов.
  */
 (function () {
-  const REPO = 'MatronixOwner/MatronixLauncher';
+  const REPO = 'UsmanMusav/ProtoPrismMC';
   const GITHUB = `https://github.com/${REPO}`;
   const API = `https://api.github.com/repos/${REPO}`;
 
@@ -127,13 +127,18 @@
     const el = $(selector);
     if (!el || !asset) return;
     el.href = assetHref(asset, mirrored);
-    el.title = `${asset.name} · ${sizeLabel(asset.size)}`.trim();
+    el.title = `${displayName(asset.name)} · ${sizeLabel(asset.size)}`.trim();
+  }
+
+  /** В старых релизах файлы назывались иначе — показываем актуальное имя. */
+  function displayName(name) {
+    return String(name || '').replace(/Matronix(Prism)?Launcher/gi, 'ProtoPrismMC');
   }
 
   function setMeta(selector, asset, suffix) {
     const el = $(selector);
     if (!el || !asset) return;
-    el.textContent = `${asset.name} · ${sizeLabel(asset.size)}`.trim();
+    el.textContent = `${displayName(asset.name)} · ${sizeLabel(asset.size)}`.trim();
     el.title = suffix ? `${asset.name}\n${suffix}` : asset.name;
   }
 
@@ -171,7 +176,7 @@
       const href = assetHref(direct, mirrored);
       $('#main-download').href = href;
       $('#cta-download').href = href;
-      $('#main-download').title = `${direct.name} · ${sizeLabel(direct.size)}`.trim();
+      $('#main-download').title = `${displayName(direct.name)} · ${sizeLabel(direct.size)}`.trim();
     }
   }
 
@@ -307,7 +312,7 @@
 
   // Кеш в localStorage: экономит лимит GitHub API (60 запросов/час на IP)
   // и позволяет показать последние известные данные без сети.
-  const CACHE_PREFIX = 'matronix:gh:';
+  const CACHE_PREFIX = 'protoprism:gh:';
   const CACHE_TTL = 15 * 60 * 1000;
 
   function readCache(url, { ignoreTtl = false } = {}) {

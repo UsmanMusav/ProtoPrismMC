@@ -57,9 +57,9 @@ const svg = `<?xml version="1.0" encoding="UTF-8"?>
     <rect x="0" y="0" width="246" height="820" fill="#0f1218"/>
     <line x1="246" y1="0" x2="246" y2="820" stroke="#ffffff" stroke-opacity="0.07"/>
     <rect x="22" y="24" width="38" height="38" rx="11" fill="#ffffff"/>
-    <text x="34" y="50" font-family="Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#111">M</text>
-    <text x="72" y="42" font-family="Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#eef1f7" letter-spacing="2">MATRONIX</text>
-    <text x="72" y="58" font-family="Segoe UI, sans-serif" font-size="10" fill="#8b94a7">Launcher 2.0.0</text>
+    <text x="34" y="50" font-family="Segoe UI, sans-serif" font-size="15" font-weight="800" fill="#111">P</text>
+    <text x="72" y="42" font-family="Segoe UI, sans-serif" font-size="14" font-weight="800" letter-spacing="1.2"><tspan fill="#eef1f7">PROTO</tspan><tspan fill="#8f7cff">PRISM</tspan><tspan fill="#8b94a7" font-size="9.5" letter-spacing="1.4">MC</tspan></text>
+    <text x="72" y="58" font-family="Segoe UI, sans-serif" font-size="10" fill="#8b94a7">Minecraft launcher 2.0.0</text>
 
     ${[['◈', 'Главная', 116, true], ['▤', 'Сборки', 162, false], ['✦', 'Моды', 208, false], ['◎', 'Аккаунт', 254, false], ['⚙', 'Настройки', 300, false]]
       .map(([ico, label, y, active]) => `
@@ -68,8 +68,8 @@ const svg = `<?xml version="1.0" encoding="UTF-8"?>
 
     <rect x="18" y="726" width="210" height="62" rx="14" fill="#171b22" stroke="#ffffff" stroke-opacity="0.07"/>
     <rect x="30" y="740" width="34" height="34" rx="10" fill="#7c5cff"/>
-    <text x="40" y="763" font-family="Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#0b0d10">M</text>
-    <text x="74" y="754" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="600" fill="#eef1f7">Matronix</text>
+    <text x="40" y="763" font-family="Segoe UI, sans-serif" font-size="14" font-weight="800" fill="#0b0d10">P</text>
+    <text x="74" y="754" font-family="Segoe UI, sans-serif" font-size="12.5" font-weight="600" fill="#eef1f7">ProtoPrism</text>
     <text x="74" y="770" font-family="Segoe UI, sans-serif" font-size="10.5" fill="#8b94a7">Ely.by</text>
 
     <!-- Заголовок -->
@@ -146,7 +146,7 @@ const svg = `<?xml version="1.0" encoding="UTF-8"?>
     <text x="934" y="652" font-family="Consolas, monospace" font-size="10.5" fill="#9fb0c7">[launcher] Проверка Java 21...</text>
     <text x="934" y="672" font-family="Consolas, monospace" font-size="10.5" fill="#9fb0c7">[launcher] Клиент 1.21.4 скачан</text>
     <text x="934" y="692" font-family="Consolas, monospace" font-size="10.5" fill="#7ce3b5">[launcher] Запуск игры...</text>
-    <text x="934" y="712" font-family="Consolas, monospace" font-size="10.5" fill="#9fb0c7">Setting user: Matronix</text>
+    <text x="934" y="712" font-family="Consolas, monospace" font-size="10.5" fill="#9fb0c7">Setting user: ProtoPrism</text>
     <text x="934" y="732" font-family="Consolas, monospace" font-size="10.5" fill="#9fb0c7">Backend library: LWJGL</text>
     <text x="934" y="752" font-family="Consolas, monospace" font-size="10.5" fill="#9fb0c7">Sound engine started</text>
     <rect x="934" y="764" width="7" height="12" fill="#22d3ee"/>

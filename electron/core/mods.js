@@ -22,7 +22,7 @@ class Mods {
   async request(url, { headers = {}, method = 'GET', body } = {}) {
     const res = await this.fetchImpl(url, {
       method,
-      headers: { 'User-Agent': 'MatronixLauncher/2.0', Accept: 'application/json', ...headers },
+      headers: { 'User-Agent': 'ProtoPrismMC/2.0', Accept: 'application/json', ...headers },
       body: body ? JSON.stringify(body) : undefined
     });
     if (!res.ok) {

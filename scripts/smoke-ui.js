@@ -24,7 +24,7 @@ const dom = new JSDOM(html, {
   virtualConsole,
   pretendToBeVisual: true,
   beforeParse(window) {
-    window.matronix = createMock();
+    window.protoprism = createMock();
     window.confirm = () => true;
     window.prompt = () => 'Ответ';
   }
@@ -53,7 +53,7 @@ function check(name, condition, extra = '') {
   check('чипы версии/загрузчика', $('#active-instance-chips').textContent.includes('модов'));
 
   // Аккаунты
-  check('аккаунт подставлен в сайдбар', $('#sidebar-name').textContent === 'Matronix', $('#sidebar-name').textContent);
+  check('аккаунт подставлен в сайдбар', $('#sidebar-name').textContent === 'ProtoPrism', $('#sidebar-name').textContent);
   window.document.querySelector('[data-page="account"]').click();
   await sleep(50);
   check('страница аккаунта активна', $('#page-account').classList.contains('active'));

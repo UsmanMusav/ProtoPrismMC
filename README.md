@@ -1,7 +1,11 @@
-# MatronixLauncher
+# ProtoPrismMC
 
-Лаунчер Minecraft с входом через **Ely.by**, поддержкой **Vanilla / Fabric / Forge / NeoForge**,
-отдельных сборок (инстансов), установкой модов с **Modrinth** и тёмным интерфейсом.
+**ProtoPrismMC** — лаунчер Minecraft с входом через **Ely.by**, поддержкой
+**Vanilla / Fabric / Forge / NeoForge**, отдельных сборок (инстансов),
+установкой модов с **Modrinth** и тёмным интерфейсом.
+
+> Переименован из MatronixLauncher. Внутренние идентификаторы: пакет `protoprismmc`,
+> `appId: org.protoprismmc`, файлы сборок `ProtoPrismMC-<версия>-*`.
 
 > Версия 2.0 — это переписанный движок запуска. В предыдущих версиях кнопка «Играть»
 > только печатала команду в консоль: не скачивались библиотеки, ассеты и не
@@ -60,9 +64,9 @@ npm run preview    # сайт: http://localhost:4173/   демо лаунчер�
 
 Без установки Node.js — возьмите собранный файл:
 
-- **Windows 10/11 (x64):** `MatronixLauncher-2.0.0-Setup.exe`
-- **Linux:** `MatronixLauncher-2.0.0-Linux-x86_64.AppImage` (или `...-Linux-x86_64.tar.gz`)
-- **macOS 11+:** `MatronixLauncher-2.0.0-macOS-arm64.dmg` / `...-macOS-x64.dmg`
+- **Windows 10/11 (x64):** `ProtoPrismMC-2.0.0-Setup.exe`
+- **Linux:** `ProtoPrismMC-2.0.0-Linux-x86_64.AppImage` (или `...-Linux-x86_64.tar.gz`)
+- **macOS 11+:** `ProtoPrismMC-2.0.0-macOS-arm64.dmg` / `...-macOS-x64.dmg`
 
 Источники файлов:
 
@@ -71,7 +75,7 @@ npm run preview    # сайт: http://localhost:4173/   демо лаунчер�
 2. **Actions → нужный запуск → Artifacts** — у каждого прогона CI, хранятся 90 дней.
 3. **Ночная сборка** — ручной запуск workflow создаёт/обновляет предварительный релиз `nightly`
    с файлами всех платформ:
-   `https://github.com/UsmanMusav/ProtoPrismMC/releases/download/nightly/MatronixLauncher-2.0.0-Setup.exe`
+   `https://github.com/UsmanMusav/ProtoPrismMC/releases/download/nightly/ProtoPrismMC-2.0.0-Setup.exe`
    (аналогично `...-Linux-x86_64.AppImage`, `...-Linux-x64.tar.gz`, `...-macOS-arm64.dmg`).
    Сайт автоматически использует ночную сборку, если в обычных релизах нет файлов.
 
@@ -104,11 +108,11 @@ Mojang/Ely.by API — на моках.
 
 ## Где лежат файлы
 
-Всё хранится в каталоге данных приложения (`%APPDATA%\MatronixLauncher` на Windows,
-`~/.config/MatronixLauncher` на Linux):
+Всё хранится в каталоге данных приложения (`%APPDATA%\ProtoPrismMC` на Windows,
+`~/.config/ProtoPrismMC` на Linux):
 
 ```
-MatronixLauncher/
+ProtoPrismMC/
 ├── assets/            # объекты ассетов и индексы
 ├── libraries/         # библиотеки (maven)
 ├── cache/
@@ -146,7 +150,7 @@ site/                  # сайт установки (GitHub Pages) + демо �
 ```
 
 Контекст изоляции включён, Node.js в рендерере недоступен: интерфейс обращается
-только к `window.matronix`. Внешние ссылки открываются в системном браузере.
+только к `window.protoprism`. Внешние ссылки открываются в системном браузере.
 
 ## Ограничения и честные замечания
 
@@ -161,4 +165,4 @@ site/                  # сайт установки (GitHub Pages) + демо �
 
 ## Лицензия
 
-MIT. Иконка — из исходного репозитория MatronixLauncher.
+MIT. Иконка — из исходного репозитория ProtoPrismMC.

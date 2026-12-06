@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * Логика интерфейса. Работает через window.matronix (electron/preload.js)
- * или через window.matronixMock (scripts/preview-server.js) для предпросмотра в браузере.
+ * Логика интерфейса. Работает через window.protoprism (electron/preload.js)
+ * или через window.protoprismMock (scripts/preview-server.js) для предпросмотра в браузере.
  */
-const api = window.matronix;
+const api = window.protoprism;
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
@@ -916,7 +916,7 @@ async function init() {
   await loadAccounts();
   await Promise.all([loadVersions(), loadInstances()]);
   setAuthMode('elyby');
-  logLine('[launcher] MatronixLauncher запущен');
+  logLine('[launcher] ProtoPrismMC запущен');
 }
 
 init();

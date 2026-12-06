@@ -48,7 +48,7 @@ function createWindow() {
     minHeight: 680,
     show: false,
     backgroundColor: '#0b0d10',
-    title: 'MatronixLauncher',
+    title: 'ProtoPrismMC',
     icon: path.join(__dirname, '../assets/icon.ico'),
     autoHideMenuBar: true,
     webPreferences: {
@@ -137,7 +137,7 @@ handle('auth:setActive', async (id) => {
 handle('auth:skin', async (uuid) => {
   try {
     const res = await fetch(`https://skinsystem.ely.by/textures/${encodeURIComponent(uuid)}`, {
-      headers: { 'User-Agent': 'MatronixLauncher/2.0' }
+      headers: { 'User-Agent': 'ProtoPrismMC/2.0' }
     });
     if (res.status === 204 || !res.ok) return { skin: null };
     const data = await res.json();

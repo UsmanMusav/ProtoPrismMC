@@ -41,7 +41,7 @@ class InstallError extends Error {
 }
 
 async function getJson(fetchImpl, url, headers = {}) {
-  const res = await fetchImpl(url, { headers: { 'User-Agent': 'MatronixLauncher/2.0', ...headers } });
+  const res = await fetchImpl(url, { headers: { 'User-Agent': 'ProtoPrismMC/2.0', ...headers } });
   if (!res.ok) throw new InstallError(`HTTP ${res.status} для ${url}`);
   return res.json();
 }

@@ -9,7 +9,7 @@ const fsp = fs.promises;
 const path = require('path');
 const crypto = require('crypto');
 
-const USER_AGENT = 'MatronixLauncher/2.0 (+https://github.com/MatronixOwner/MatronixLauncher)';
+const USER_AGENT = 'ProtoPrismMC/2.0 (+https://github.com/UsmanMusav/ProtoPrismMC)';
 
 class HttpError extends Error {
   constructor(message, status, url) {

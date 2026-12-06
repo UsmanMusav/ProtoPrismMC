@@ -117,7 +117,7 @@ test('prepare добавляет authlib-injector для Ely.by и не доба
   const online = await launcher.prepare({
     versionRef: '1.8.9',
     instance: { gameDir: path.join(base, 'g'), memory: { min: '512M', max: '2G' } },
-    account: { username: 'Matronix', uuid: 'a'.repeat(32), accessToken: 'tok', mode: 'elyby', authServer: 'https://authserver.ely.by' },
+    account: { username: 'ProtoPrism', uuid: 'a'.repeat(32), accessToken: 'tok', mode: 'elyby', authServer: 'https://authserver.ely.by' },
     settings: { javaPath: '/java' }
   });
   assert.ok(online.args.includes('-javaagent:/agent/authlib-injector.jar=ely.by'), 'агент Ely.by');

@@ -1,10 +1,10 @@
 {
-  "name": "matronixlauncher",
-  "productName": "MatronixLauncher",
+  "name": "protoprismmc",
+  "productName": "ProtoPrismMC",
   "version": "2.0.0",
-  "description": "MatronixLauncher — лаунчер Minecraft с Ely.by, Fabric/Quilt/Forge, установщиком версий и модами Modrinth/CurseForge",
+  "description": "ProtoPrismMC — лаунчер Minecraft с Ely.by, Fabric/Quilt/Forge, установщиком версий и модами Modrinth/CurseForge",
   "main": "electron/main.js",
-  "author": "MatronixLauncher",
+  "author": "ProtoPrismMC",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
@@ -31,8 +31,8 @@
     "jsdom": "^25.0.1"
   },
   "build": {
-    "appId": "org.matronixlauncher",
-    "productName": "MatronixLauncher",
+    "appId": "org.protoprismmc",
+    "productName": "ProtoPrismMC",
     "directories": {
       "output": "dist",
       "buildResources": "assets"
@@ -53,13 +53,13 @@
         }
       ],
       "icon": "assets/icon.ico",
-      "artifactName": "MatronixLauncher-${version}-Setup.${ext}"
+      "artifactName": "ProtoPrismMC-${version}-Setup.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "MatronixLauncher"
+      "shortcutName": "ProtoPrismMC"
     },
     "linux": {
       "target": [
@@ -68,7 +68,7 @@
       ],
       "category": "Game",
       "icon": "assets/icon.png",
-      "artifactName": "MatronixLauncher-${version}-Linux-${arch}.${ext}"
+      "artifactName": "ProtoPrismMC-${version}-Linux-${arch}.${ext}"
     },
     "mac": {
       "target": [
@@ -76,7 +76,7 @@
       ],
       "category": "public.app-category.games",
       "icon": "assets/icon.icns",
-      "artifactName": "MatronixLauncher-${version}-macOS-${arch}.${ext}"
+      "artifactName": "ProtoPrismMC-${version}-macOS-${arch}.${ext}"
     }
   }
 }

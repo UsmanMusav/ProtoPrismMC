@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 /**
  * Безопасный мост: рендерер не получает Node.js, только перечисленные методы.
- * Источник событий — window.matronix.on('progress'| 'game-log' | 'game-exit', cb).
+ * Источник событий — window.protoprism.on('progress'| 'game-log' | 'game-exit', cb).
  */
 const listeners = new Map();
 
@@ -25,7 +25,7 @@ function on(type, handler) {
 
 const invoke = (channel, payload) => ipcRenderer.invoke(channel, payload);
 
-contextBridge.exposeInMainWorld('matronix', {
+contextBridge.exposeInMainWorld('protoprism', {
   platform: process.platform,
   versions: {
     list: (opts) => invoke('versions:list', opts),

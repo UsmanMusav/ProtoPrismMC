@@ -21,7 +21,7 @@ const { Launcher } = require('../electron/core/launcher');
 const sha1 = (buf) => crypto.createHash('sha1').update(buf).digest('hex');
 
 async function main() {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'matronix-e2e-'));
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'protoprism-e2e-'));
   const files = {};
   const assetData = Buffer.from('asset-bytes');
   const assetHash = sha1(assetData);

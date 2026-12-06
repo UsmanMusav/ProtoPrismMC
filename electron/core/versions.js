@@ -36,7 +36,7 @@ class Versions {
     for (const url of MANIFESTS) {
       try {
         const res = await this.fetchImpl(url, {
-          headers: { 'User-Agent': 'MatronixLauncher/2.0' }
+          headers: { 'User-Agent': 'ProtoPrismMC/2.0' }
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
@@ -79,7 +79,7 @@ class Versions {
   async getVersionJson(id) {
     const entry = await this.getVersionEntry(id);
     if (!entry) throw new Error(`Версия ${id} не найдена в манифесте Mojang`);
-    const res = await this.fetchImpl(entry.url, { headers: { 'User-Agent': 'MatronixLauncher/2.0' } });
+    const res = await this.fetchImpl(entry.url, { headers: { 'User-Agent': 'ProtoPrismMC/2.0' } });
     if (!res.ok) throw new Error(`HTTP ${res.status} при загрузке JSON версии ${id}`);
     return res.json();
   }

@@ -64,16 +64,16 @@ test('вход Ely.by: токен сохраняется, пароль — не�
     'https://authserver.ely.by/auth/authenticate': () => response(200, {
       accessToken: 'access-123',
       clientToken: 'client-456',
-      selectedProfile: { id: '7c2b1e22a1b44de4aa77f1e32e5cb2a1', name: 'Matronix' },
-      availableProfiles: [{ id: '7c2b1e22a1b44de4aa77f1e32e5cb2a1', name: 'Matronix' }],
-      user: { id: 'u1', username: 'matronix@example.com' }
+      selectedProfile: { id: '7c2b1e22a1b44de4aa77f1e32e5cb2a1', name: 'ProtoPrism' },
+      availableProfiles: [{ id: '7c2b1e22a1b44de4aa77f1e32e5cb2a1', name: 'ProtoPrism' }],
+      user: { id: 'u1', username: 'protoprism@example.com' }
     })
   }, calls);
   const auth = new AuthManager({ dataDir: dir, fetchImpl });
-  const account = await auth.login({ mode: 'elyby', username: 'matronix@example.com', password: 'secret' });
+  const account = await auth.login({ mode: 'elyby', username: 'protoprism@example.com', password: 'secret' });
 
   assert.equal(account.mode, 'elyby');
-  assert.equal(account.username, 'Matronix');
+  assert.equal(account.username, 'ProtoPrism');
   assert.equal(account.accessToken, 'access-123');
   assert.equal(account.authServer, 'https://authserver.ely.by');
 

@@ -16,36 +16,36 @@ const script = fs.readFileSync(path.join(ROOT, 'site/site.js'), 'utf8');
 const RELEASES = [
   {
     tag_name: 'v2.1.0-alpha.1',
-    name: 'MatronixLauncher v2.1.0-alpha.1',
+    name: 'ProtoPrismMC v2.1.0-alpha.1',
     published_at: '2026-12-05T08:00:00Z',
     prerelease: true,
-    html_url: 'https://github.com/MatronixOwner/MatronixLauncher/releases/tag/v2.1.0-alpha.1',
+    html_url: 'https://github.com/UsmanMusav/ProtoPrismMC/releases/tag/v2.1.0-alpha.1',
     body: 'Тег без собранных файлов.',
     assets: []
   },
   {
     tag_name: 'v2.0.0',
-    name: 'MatronixLauncher v2.0.0',
+    name: 'ProtoPrismMC v2.0.0',
     published_at: '2026-12-01T10:00:00Z',
     prerelease: false,
-    html_url: 'https://github.com/MatronixOwner/MatronixLauncher/releases/tag/v2.0.0',
+    html_url: 'https://github.com/UsmanMusav/ProtoPrismMC/releases/tag/v2.0.0',
     body: 'Первый стабильный релиз: движок установки версий, Ely.by, Fabric и Forge.',
     assets: [
-      { name: 'MatronixLauncher-Setup.exe', size: 90000000, download_count: 120, browser_download_url: 'https://github.com/dl/setup.exe' },
-      { name: 'MatronixLauncher-2.0.0-linux-x86_64.AppImage', size: 95400000, download_count: 64, browser_download_url: 'https://github.com/dl/app.AppImage' },
-      { name: 'MatronixLauncher-2.0.0-linux-portable.tar.gz', size: 80000000, download_count: 8, browser_download_url: 'https://github.com/dl/portable.tar.gz' },
-      { name: 'MatronixLauncher-2.0.0-mac-arm64.dmg', size: 91000000, download_count: 12, browser_download_url: 'https://github.com/dl/mac.dmg' }
+      { name: 'ProtoPrismMC-Setup.exe', size: 90000000, download_count: 120, browser_download_url: 'https://github.com/dl/setup.exe' },
+      { name: 'ProtoPrismMC-2.0.0-linux-x86_64.AppImage', size: 95400000, download_count: 64, browser_download_url: 'https://github.com/dl/app.AppImage' },
+      { name: 'ProtoPrismMC-2.0.0-linux-portable.tar.gz', size: 80000000, download_count: 8, browser_download_url: 'https://github.com/dl/portable.tar.gz' },
+      { name: 'ProtoPrismMC-2.0.0-mac-arm64.dmg', size: 91000000, download_count: 12, browser_download_url: 'https://github.com/dl/mac.dmg' }
     ]
   },
   {
     tag_name: 'v1.1.4',
-    name: 'MatronixLauncher v1.1.4',
+    name: 'ProtoPrismMC v1.1.4',
     published_at: '2026-11-21T09:00:00Z',
     prerelease: false,
-    html_url: 'https://github.com/MatronixOwner/MatronixLauncher/releases/tag/v1.1.4',
+    html_url: 'https://github.com/UsmanMusav/ProtoPrismMC/releases/tag/v1.1.4',
     body: 'Исправления авторизации Ely.by.',
     assets: [
-      { name: 'MatronixLauncher-Setup.exe', size: 88000000, download_count: 40, browser_download_url: 'https://github.com/dl/old-setup.exe' }
+      { name: 'ProtoPrismMC-Setup.exe', size: 88000000, download_count: 40, browser_download_url: 'https://github.com/dl/old-setup.exe' }
     ]
   },
 ];
@@ -65,7 +65,7 @@ function run({ userAgent, platform, fetchImpl }) {
   virtualConsole.on('jsdomError', (err) => errors.push(err.message));
 
   const dom = new JSDOM(html, {
-    url: 'https://matronix.example/',
+    url: 'https://protoprism.example/',
     runScripts: 'outside-only',
     virtualConsole,
     pretendToBeVisual: true,
@@ -173,8 +173,8 @@ function check(name, ok, extra = '') {
       published_at: '2026-12-06T10:50:00Z',
       prerelease: true,
       assets: [
-        { name: 'MatronixLauncher-2.0.0-Setup.exe', size: 82000000, download_count: 0, browser_download_url: 'https://github.com/dl/nightly-setup.exe' },
-        { name: 'MatronixLauncher-2.0.0-Linux-x86_64.AppImage', size: 108000000, download_count: 0, browser_download_url: 'https://github.com/dl/nightly.AppImage' }
+        { name: 'ProtoPrismMC-2.0.0-Setup.exe', size: 82000000, download_count: 0, browser_download_url: 'https://github.com/dl/nightly-setup.exe' },
+        { name: 'ProtoPrismMC-2.0.0-Linux-x86_64.AppImage', size: 108000000, download_count: 0, browser_download_url: 'https://github.com/dl/nightly.AppImage' }
       ]
     };
     const { window } = run({
@@ -184,7 +184,7 @@ function check(name, ok, extra = '') {
         const target = String(url);
         if (target.endsWith('/releases/tags/nightly')) return { ok: true, json: async () => nightly };
         if (target.includes('/releases')) return { ok: true, json: async () => [emptyRelease] };
-        if (target === 'https://api.github.com/repos/MatronixOwner/MatronixLauncher') return { ok: true, json: async () => REPO };
+        if (target === 'https://api.github.com/repos/UsmanMusav/ProtoPrismMC') return { ok: true, json: async () => REPO };
         return { ok: false, status: 404, json: async () => ({}) };
       }
     });
@@ -203,7 +203,7 @@ function check(name, ok, extra = '') {
       fetchImpl: async (url) => {
         const target = String(url);
         if (target.includes('/releases')) return { ok: true, json: async () => RELEASES };
-        if (target === 'https://api.github.com/repos/MatronixOwner/MatronixLauncher') {
+        if (target === 'https://api.github.com/repos/UsmanMusav/ProtoPrismMC') {
           return { ok: true, json: async () => REPO };
         }
         if (target.startsWith('downloads/')) {
@@ -216,7 +216,7 @@ function check(name, ok, extra = '') {
     });
     window.document.documentElement.dataset.mirror = 'on';
     // Повторно запускаем логику сайта с включённым зеркалом.
-    delete window.matronix;
+    delete window.protoprism;
     window.eval(fs.readFileSync(path.join(ROOT, 'site/site.js'), 'utf8'));
     await wait(400);
     const $ = (s) => window.document.querySelector(s);

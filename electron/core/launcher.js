@@ -119,7 +119,7 @@ class Launcher {
     let url = INJECTOR_FALLBACK;
     try {
       const res = await this.fetchImpl('https://api.github.com/repos/yushijinhun/authlib-injector/releases/latest', {
-        headers: { 'User-Agent': 'MatronixLauncher/2.0', Accept: 'application/vnd.github+json' }
+        headers: { 'User-Agent': 'ProtoPrismMC/2.0', Accept: 'application/vnd.github+json' }
       });
       if (res.ok) {
         const data = await res.json();
@@ -176,7 +176,7 @@ class Launcher {
       clientid: '',
       auth_xuid: '',
       natives_directory: ensured.nativesDir,
-      launcher_name: 'MatronixLauncher',
+      launcher_name: 'ProtoPrismMC',
       launcher_version: '2.0.0',
       classpath: ensured.classpath.join(path.delimiter),
       classpath_separator: path.delimiter,
@@ -207,7 +207,7 @@ class Launcher {
       propKeys.add(key);
       extraJvm.push(arg);
     };
-    addProp('-Dminecraft.launcher.brand=MatronixLauncher');
+    addProp('-Dminecraft.launcher.brand=ProtoPrismMC');
     addProp('-Dminecraft.launcher.version=2.0');
     addProp('-Dlog4j2.formatMsgNoLookups=true');
     addProp(`-Djava.library.path=${ensured.nativesDir}`);

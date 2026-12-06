@@ -146,7 +146,7 @@ class AuthManager {
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
-        'User-Agent': 'MatronixLauncher/2.0'
+        'User-Agent': 'ProtoPrismMC/2.0'
       },
       body: body ? JSON.stringify(body) : undefined
     });

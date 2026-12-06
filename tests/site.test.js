@@ -20,13 +20,13 @@ const siteJs = fs.readFileSync(path.join(root, 'site/site.js'), 'utf8');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 
 test('ссылки на GitHub ведут в известные репозитории проекта', () => {
-  const ALLOWED = ['MatronixOwner/MatronixLauncher', 'UsmanMusav/ProtoPrismMC'];
+  const ALLOWED = ['UsmanMusav/ProtoPrismMC'];
   const links = [...html.matchAll(/https:\/\/github\.com\/([^\s"'<]+)/g)].map((m) => m[1]);
   assert.ok(links.length > 0);
   for (const link of links) {
     assert.ok(ALLOWED.some((repo) => link.startsWith(repo)), `неожиданная ссылка: ${link}`);
   }
-  assert.match(siteJs, /const REPO = 'MatronixOwner\/MatronixLauncher'/);
+  assert.match(siteJs, /const REPO = 'UsmanMusav\/ProtoPrismMC'/);
 });
 
 test('копия иконки совпадает с assets/icon.png', () => {
