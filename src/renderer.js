@@ -14,7 +14,9 @@ const state = {
   accounts: [],
   settings: null,
   activeInstanceId: null,
-  modsInstanceId: null,
+  contentInstanceId: null,
+  contentKind: 'mod',
+  files: [],
   authMode: 'elyby',
   loading: false,
   installedMods: []
@@ -54,8 +56,10 @@ function showPage(name) {
   const page = document.getElementById(`page-${name}`);
   if (page) page.classList.add('active');
   $$('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.page === name));
-  if (name === 'mods') {
-    refreshInstalledMods();
+  if (name === 'content') {
+    if (!state.contentInstanceId) state.contentInstanceId = selectedInstanceId();
+    renderContentHeader();
+    refreshFiles();
   }
 }
 
@@ -293,7 +297,6 @@ function renderHero() {
 
 function renderInstances() {
   const grid = $('#instance-grid');
-  const select = $('#mods-instance');
 
   if (!state.instances.length) {
     grid.innerHTML = `<div class="empty">
@@ -301,7 +304,6 @@ function renderInstances() {
       <div class="muted small">Создайте первую — выберите версию и загрузчик.</div>
       <button class="btn primary" data-new-instance>Создать сборку</button>
     </div>`;
-    select.innerHTML = '';
     renderHero();
     return;
   }
@@ -325,14 +327,6 @@ function renderInstances() {
       </div>
     </div>
   `).join('');
-
-  select.innerHTML = state.instances
-    .map((i) => `<option value="${escapeHtml(i.id)}">${escapeHtml(i.name)} (${escapeHtml(i.version)})</option>`)
-    .join('');
-  const known = state.instances.some((i) => i.id === state.modsInstanceId);
-  if (!known) state.modsInstanceId = selectedInstanceId();
-  if (state.modsInstanceId) select.value = state.modsInstanceId;
-  renderModsHint();
 
   wireInstanceButtons();
   renderHero();
@@ -372,10 +366,9 @@ function wireInstanceButtons() {
   }));
 
   $$('[data-mods]').forEach((btn) => btn.addEventListener('click', () => {
-    state.modsInstanceId = btn.dataset.mods;
-    $('#mods-instance').value = btn.dataset.mods;
-    showPage('mods');
-    refreshInstalledMods();
+    state.contentInstanceId = btn.dataset.mods;
+    state.contentKind = 'mod';
+    showPage('content');
   }));
 
   $$('[data-folder]').forEach((btn) => btn.addEventListener('click', async () => {
@@ -742,93 +735,239 @@ $('#btn-kill').addEventListener('click', async () => {
 });
 $('#btn-clear-log').addEventListener('click', () => ($('#console').textContent = ''));
 
-/* ---------------- Моды ---------------- */
+/* ---------------- Сборка: моды, ресурспаки, шейдеры ---------------- */
 
-$('#mods-instance').addEventListener('change', (e) => {
-  state.modsInstanceId = e.target.value;
-  renderModsHint();
-  refreshInstalledMods();
-});
-
-function currentModsInstance() {
-  return state.instances.find((i) => i.id === state.modsInstanceId) || null;
-}
-
-/** Подсказка, если в выбранной сборке моды не загрузятся. */
-function renderModsHint() {
-  const hint = $('#mods-hint');
-  if (!hint) return;
-  const instance = currentModsInstance();
-  if (instance && instance.loader === 'vanilla') {
-    hint.textContent = 'В ванильной сборке моды не загрузятся: выберите сборку с Fabric/Forge или создайте её на странице «Сборки».';
-    hint.hidden = false;
-  } else {
-    hint.hidden = true;
+/** Виды контента: подписи и подсказки для каждого раздела. */
+const CONTENT = {
+  mod: {
+    title: 'Моды',
+    noun: 'мод',
+    folder: 'mods',
+    queryHint: 'sodium, jei, create',
+    empty: 'Модов пока нет. Нажмите «Найти в Modrinth» или добавьте .jar вручную.',
+    vanilla: 'В ванильной сборке моды не загрузятся — выберите Fabric/Forge или создайте новую сборку.'
+  },
+  resourcepack: {
+    title: 'Ресурспаки',
+    noun: 'ресурспак',
+    folder: 'resourcepacks',
+    queryHint: 'faithful, fresh animations, bare bones',
+    empty: 'Ресурспаков пока нет. Нажмите «Найти в Modrinth» или добавьте .zip вручную.',
+    vanilla: ''
+  },
+  shader: {
+    title: 'Шейдеры',
+    noun: 'шейдер',
+    folder: 'shaderpacks',
+    queryHint: 'complementary, bsl, solas',
+    empty: 'Шейдеров пока нет. Нажмите «Найти в Modrinth» или добавьте .zip вручную.',
+    vanilla: 'Шейдеры работают в любой сборке, но для них нужен мод Iris (Fabric) или OptiFine (Forge).'
   }
+};
+
+function currentContentInstance() {
+  return state.instances.find((i) => i.id === state.contentInstanceId) || state.instances[0] || null;
 }
 
-async function searchMods(query) {
-  const q = query !== undefined ? query : $('#mods-query').value.trim();
-  const instance = currentModsInstance();
-  const source = $('#mods-source').value;
-  const loader = $('#mods-loader').value || (instance && instance.loader !== 'vanilla' ? instance.loader : '') || undefined;
-  const container = $('#mods-results');
+function currentKind() {
+  return CONTENT[state.contentKind] ? state.contentKind : 'mod';
+}
 
-  if (!q) {
-    toast('Введите название мода');
+function formatSize(bytes) {
+  const n = Number(bytes) || 0;
+  if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} МБ`;
+  if (n >= 1024) return `${Math.round(n / 1024)} КБ`;
+  return `${n} Б`;
+}
+
+/** Подпись «1.21.5 · Fabric» под заголовком раздела. */
+function renderContentHeader() {
+  const instance = currentContentInstance();
+  const kind = currentKind();
+  const info = CONTENT[kind];
+  $('#content-title').textContent = info.title;
+  $('#content-instance-sub').textContent = instance
+    ? `${instance.name} · Minecraft ${instance.version} · ${loaderLabel(instance.loader)}`
+    : 'Сначала создайте сборку на странице «Играть»';
+
+  const hint = $('#mods-hint');
+  const text = instance && info.vanilla ? info.vanilla : '';
+  hint.textContent = text;
+  hint.hidden = !text;
+
+  $$('.instance-nav-item[data-kind]').forEach((btn) => btn.classList.toggle('active', btn.dataset.kind === kind));
+  $('#content-query').placeholder = `Например: ${info.queryHint}`;
+
+  const select = $('#content-instance');
+  select.innerHTML = state.instances
+    .map((i) => `<option value="${escapeHtml(i.id)}">${escapeHtml(i.name)}</option>`)
+    .join('');
+  if (instance) select.value = instance.id;
+
+  const disabled = !instance;
+  ['#btn-content-find', '#btn-content-add-file', '#btn-content-folder', '#btn-content-edit'].forEach((sel) => {
+    const el = $(sel);
+    if (el) el.disabled = disabled;
+  });
+}
+
+/** Перечитать файлы выбранного раздела и обновить счётчики. */
+async function refreshFiles() {
+  const instance = currentContentInstance();
+  const kind = currentKind();
+  const rows = $('#installed-list');
+  const empty = $('#files-empty');
+
+  if (!instance) {
+    rows.innerHTML = '';
+    empty.hidden = false;
+    empty.textContent = 'Сборок нет — создайте первую на странице «Играть».';
     return;
   }
 
-  container.innerHTML = '<div class="empty">Ищу моды...</div>';
   try {
-    const params = { query: q, version: instance ? instance.version : undefined, loader };
+    const [files, mods, packs, shaders] = await Promise.all([
+      call(api.mods.installed(instance.id, kind)),
+      call(api.mods.installed(instance.id, 'mod')),
+      call(api.mods.installed(instance.id, 'resourcepack')),
+      call(api.mods.installed(instance.id, 'shader'))
+    ]);
+    state.files = files;
+    $('#count-mod').textContent = String(mods.length);
+    $('#count-resourcepack').textContent = String(packs.length);
+    $('#count-shader').textContent = String(shaders.length);
+
+    if (!files.length) {
+      rows.innerHTML = '';
+      empty.hidden = false;
+      empty.textContent = CONTENT[kind].empty;
+      return;
+    }
+    empty.hidden = true;
+
+    rows.innerHTML = files.map((file) => `
+      <div class="file-row ${file.enabled ? '' : 'off'}">
+        <label class="col-on check" title="${file.enabled ? 'Отключить' : 'Включить'}">
+          <input type="checkbox" data-toggle-file="${escapeHtml(file.name)}" ${file.enabled ? 'checked' : ''} />
+          <span></span>
+        </label>
+        <div class="col-name">
+          <div class="file-name" title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</div>
+        </div>
+        <div class="col-size">${formatSize(file.size)}</div>
+        <div class="col-actions">
+          <button class="icon-btn" data-remove-file="${escapeHtml(file.name)}" title="Удалить">✕</button>
+        </div>
+      </div>
+    `).join('');
+
+    $$('[data-toggle-file]').forEach((input) => input.addEventListener('change', async () => {
+      try {
+        await call(api.mods.toggle({ instanceId: instance.id, name: input.dataset.toggleFile, type: kind }));
+        await refreshFiles();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }));
+    $$('[data-remove-file]').forEach((btn) => btn.addEventListener('click', async () => {
+      try {
+        await call(api.mods.remove({ instanceId: instance.id, name: btn.dataset.removeFile, type: kind }));
+        await refreshFiles();
+        await loadInstances();
+        toast(`${CONTENT[kind].noun[0].toUpperCase()}${CONTENT[kind].noun.slice(1)} удалён`);
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    }));
+  } catch (err) {
+    rows.innerHTML = `<div class="file-error">${escapeHtml(err.message)}</div>`;
+    empty.hidden = true;
+  }
+}
+
+function showBrowse(show) {
+  $('#browse').hidden = !show;
+  if (show) $('#content-query').focus();
+}
+
+async function searchContent(query) {
+  const instance = currentContentInstance();
+  const kind = currentKind();
+  const q = (query !== undefined ? query : $('#content-query').value).trim();
+  const source = $('#content-source').value;
+  const container = $('#browse-results');
+
+  if (!q) {
+    toast('Введите название');
+    return;
+  }
+
+  container.innerHTML = '<div class="empty">Ищу в Modrinth…</div>';
+  try {
+    const params = {
+      query: q,
+      type: kind,
+      version: instance ? instance.version : undefined,
+      loader: instance && instance.loader !== 'vanilla' ? instance.loader : undefined
+    };
     const data = source === 'curseforge'
       ? await call(api.mods.searchCurseForge(params))
       : await call(api.mods.search(params));
 
     if (data.requiresKey) {
-      container.innerHTML = `<div class="empty">${escapeHtml(data.message)}<br><span class="small">Настройки → CurseForge API-ключ</span></div>`;
+      container.innerHTML = `<div class="empty">${escapeHtml(data.message)}</div>`;
       return;
     }
     if (!data.mods.length) {
-      container.innerHTML = '<div class="empty">Ничего не нашлось. Попробуйте другой запрос или версию игры.</div>';
+      container.innerHTML = `<div class="empty">Ничего не нашлось для Minecraft ${escapeHtml(instance ? instance.version : '')}. Попробуйте другой запрос.</div>`;
       return;
     }
 
-    container.innerHTML = data.mods.map((mod) => `
-      <div class="mod-card">
-        <img class="mod-icon" src="${escapeHtml(mod.icon || '')}" alt="" onerror="this.style.visibility='hidden'" />
-        <div>
-          <div class="mod-title">${escapeHtml(mod.name)} ${mod.downloads ? `<span class="tag">${formatNumber(mod.downloads)} загрузок</span>` : ''}</div>
-          <div class="mod-desc">${escapeHtml(mod.description || '')}</div>
-          <div class="mod-tags">
-            ${(mod.loaders || []).slice(0, 4).map((l) => `<span class="tag">${escapeHtml(l)}</span>`).join('')}
-            ${(mod.gameVersions || []).slice(-3).map((v) => `<span class="tag">${escapeHtml(v)}</span>`).join('')}
+    container.innerHTML = data.mods.map((item) => `
+      <div class="result-row">
+        <img class="result-icon" src="${escapeHtml(item.icon || '')}" alt="" loading="lazy" />
+        <div class="result-info">
+          <div class="result-title">
+            ${escapeHtml(item.name)}
+            ${item.downloads ? `<span class="tag">${formatNumber(item.downloads)} загрузок</span>` : ''}
+          </div>
+          <div class="result-desc">${escapeHtml(item.description || '')}</div>
+          <div class="result-tags">
+            ${(item.loaders || []).filter((l) => CONTENT[kind] && ['fabric', 'forge', 'neoforge', 'quilt'].includes(l)).slice(0, 3)
+              .map((l) => `<span class="tag">${escapeHtml(l)}</span>`).join('')}
+            ${(item.gameVersions || []).slice(-2).map((v) => `<span class="tag">${escapeHtml(v)}</span>`).join('')}
           </div>
         </div>
-        <div class="mod-side">
-          <button class="btn primary" data-install-mod="${escapeHtml(mod.id)}" data-source="${escapeHtml(mod.source)}">Установить</button>
-          ${mod.url ? `<a class="link" href="${escapeHtml(mod.url)}" target="_blank" rel="noopener">страница мода</a>` : ''}
+        <div class="result-actions">
+          <button class="btn primary" data-install="${escapeHtml(item.id)}" data-source="${escapeHtml(item.source)}">Установить</button>
         </div>
       </div>
     `).join('');
 
-    $$('[data-install-mod]').forEach((btn) => btn.addEventListener('click', async () => {
-      const instance = currentModsInstance();
-      if (!instance) {
-        toast('Сначала выберите сборку', 'error');
-        return;
-      }
+    $$('.result-icon').forEach((img) => {
+      if (!img.getAttribute('src')) img.style.visibility = 'hidden';
+      img.addEventListener('error', () => (img.style.visibility = 'hidden'));
+    });
+
+    $$('[data-install]').forEach((btn) => btn.addEventListener('click', async () => {
+      const target = currentContentInstance();
+      if (!target) return;
       btn.disabled = true;
-      btn.textContent = 'Установка...';
+      btn.textContent = 'Установка…';
       try {
-        const result = await call(api.mods.install({ instanceId: instance.id, projectId: btn.dataset.installMod, source: btn.dataset.source }));
+        const result = await call(api.mods.install({
+          instanceId: target.id,
+          projectId: btn.dataset.install,
+          source: btn.dataset.source,
+          type: kind
+        }));
         btn.textContent = 'Установлено';
+        btn.classList.remove('primary');
         toast(`Установлено: ${(result.files || []).join(', ')}`, 'success');
         if (result.missingDependencies && result.missingDependencies.length) {
-          toast(`Не установлены зависимости: ${result.missingDependencies.join(', ')}`, 'error');
+          toast(`Не хватает зависимостей: ${result.missingDependencies.join(', ')}`, 'error');
         }
-        await refreshInstalledMods();
+        await refreshFiles();
         await loadInstances();
       } catch (err) {
         btn.disabled = false;
@@ -848,62 +987,63 @@ function formatNumber(value) {
   return String(n);
 }
 
-$('#btn-mods-search').addEventListener('click', () => searchMods());
-$('#mods-query').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') searchMods();
-});
-$$('.chip-btn[data-query]').forEach((btn) => btn.addEventListener('click', () => {
-  $('#mods-query').value = btn.dataset.query;
-  searchMods(btn.dataset.query);
+/* Переключение разделов внутри сборки */
+$$('.instance-nav-item[data-kind]').forEach((btn) => btn.addEventListener('click', async () => {
+  state.contentKind = btn.dataset.kind;
+  renderContentHeader();
+  await refreshFiles();
 }));
 
-async function refreshInstalledMods() {
-  const instance = currentModsInstance();
-  const container = $('#installed-mods');
-  if (!instance) {
-    container.innerHTML = '<div class="muted small">Выберите сборку</div>';
-    $('#installed-count').textContent = '0';
+$('#content-instance').addEventListener('change', async (e) => {
+  state.contentInstanceId = e.target.value;
+  renderContentHeader();
+  await refreshFiles();
+});
+
+$('#btn-content-find').addEventListener('click', () => showBrowse($('#browse').hidden));
+$('#btn-browse-close').addEventListener('click', () => showBrowse(false));
+$('#btn-browse-search').addEventListener('click', () => searchContent());
+$('#content-query').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') searchContent();
+});
+
+$('#btn-content-folder').addEventListener('click', async () => {
+  const instance = currentContentInstance();
+  if (!instance) return;
+  try {
+    await call(api.instances.openFolder(instance.id));
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+});
+
+$('#btn-content-edit').addEventListener('click', () => {
+  const instance = currentContentInstance();
+  if (instance) openEditInstance(instance.id);
+});
+
+/* Добавление файла с диска: копируем в папку раздела выбранной сборки */
+$('#btn-content-add-file').addEventListener('click', () => $('#file-picker').click());
+$('#file-picker').addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files || []);
+  e.target.value = '';
+  const instance = currentContentInstance();
+  if (!instance || !files.length) return;
+  if (!api.mods.addFile) {
+    toast('Добавление файлов доступно только в приложении', 'error');
     return;
   }
-  try {
-    const mods = await call(api.mods.installed(instance.id));
-    state.installedMods = mods;
-    $('#installed-count').textContent = String(mods.length);
-    if (!mods.length) {
-      container.innerHTML = '<div class="muted small">Моды ещё не установлены</div>';
-      return;
+  for (const file of files) {
+    try {
+      await call(api.mods.addFile({ instanceId: instance.id, type: currentKind(), name: file.name, data: await file.arrayBuffer() }));
+      toast(`Добавлено: ${file.name}`, 'success');
+    } catch (err) {
+      toast(`${file.name}: ${err.message}`, 'error');
     }
-    container.innerHTML = mods.map((mod) => `
-      <div class="installed-item ${mod.enabled ? '' : 'disabled'}">
-        <span title="${escapeHtml(mod.name)}">${escapeHtml(mod.name)}</span>
-        <button class="icon-btn" data-toggle-mod="${escapeHtml(mod.name)}" title="${mod.enabled ? 'Отключить' : 'Включить'}">${mod.enabled ? '⏸' : '▶'}</button>
-        <button class="icon-btn" data-remove-mod="${escapeHtml(mod.name)}" title="Удалить">✕</button>
-      </div>
-    `).join('');
-
-    $$('[data-toggle-mod]').forEach((btn) => btn.addEventListener('click', async () => {
-      try {
-        await call(api.mods.toggle({ instanceId: currentModsInstance().id, name: btn.dataset.toggleMod }));
-        await refreshInstalledMods();
-        await loadInstances();
-      } catch (err) {
-        toast(err.message, 'error');
-      }
-    }));
-    $$('[data-remove-mod]').forEach((btn) => btn.addEventListener('click', async () => {
-      try {
-        await call(api.mods.remove({ instanceId: currentModsInstance().id, name: btn.dataset.removeMod }));
-        await refreshInstalledMods();
-        await loadInstances();
-        toast('Мод удалён');
-      } catch (err) {
-        toast(err.message, 'error');
-      }
-    }));
-  } catch (err) {
-    container.innerHTML = `<div class="muted small">${escapeHtml(err.message)}</div>`;
   }
-}
+  await refreshFiles();
+  await loadInstances();
+});
 
 /* ---------------- Настройки ---------------- */
 

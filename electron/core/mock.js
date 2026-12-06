@@ -21,6 +21,18 @@ const MOD_CATALOG = [
   { id: 'appleskin', name: 'AppleSkin', description: 'Показывает насыщение и восстановление еды.', loaders: ['fabric', 'forge'], downloads: 152000000, icon: '' }
 ];
 
+const PACK_CATALOG = [
+  { id: 'fresh-animations', name: 'Fresh Animations', description: 'Плавные анимации мобов: движения, атаки, эмоции.', downloads: 12400000, categories: ['realistic'], icon: '' },
+  { id: 'faithful', name: 'Faithful 32x', description: 'Классические текстуры в двойном разрешении без потери стиля.', downloads: 9800000, categories: ['64x'], icon: '' },
+  { id: 'bare-bones', name: 'Bare Bones', description: 'Минималистичный стиль с чистыми текстурами и светом.', downloads: 5400000, categories: ['16x'], icon: '' }
+];
+
+const SHADER_CATALOG = [
+  { id: 'complementary', name: 'Complementary Shaders', description: 'Мягкий свет, тени и вода — хороший баланс красоты и FPS.', downloads: 21400000, categories: ['high'], icon: '' },
+  { id: 'bsl', name: 'BSL Shaders', description: 'Насыщенные цвета и объёмный свет, проверенный годами набор.', downloads: 15600000, categories: ['high'], icon: '' },
+  { id: 'solas', name: 'Solas Shader', description: 'Лёгкие шейдеры для слабых видеокарт и ноутбуков.', downloads: 4300000, categories: ['low'], icon: '' }
+];
+
 function delay(value, ms = 220) {
   return new Promise((resolve) => setTimeout(() => resolve(value), ms));
 }
@@ -156,28 +168,54 @@ function createMock() {
     mods: {
       search: async (params = {}) => {
         await delay(null, 400);
+        const type = params.type || 'mod';
+        const catalog = type === 'resourcepack' ? PACK_CATALOG : type === 'shader' ? SHADER_CATALOG : MOD_CATALOG;
         const query = String(params.query || '').toLowerCase();
-        const mods = MOD_CATALOG.filter((m) => !query || m.name.toLowerCase().includes(query) || m.description.toLowerCase().includes(query))
-          .map((m) => ({ ...m, gameVersions: [params.version || '1.21.4', '1.20.1'], source: 'modrinth', url: 'https://modrinth.com/mod/' + m.id }));
+        const mods = catalog
+          .filter((m) => !query || m.name.toLowerCase().includes(query) || m.description.toLowerCase().includes(query))
+          .map((m) => ({
+            ...m,
+            type,
+            gameVersions: [params.version || '1.21.4', '1.20.1'],
+            source: 'modrinth',
+            url: `https://modrinth.com/${type === 'mod' ? 'mod' : type}/${m.id}`
+          }));
         return ok({ mods, total: mods.length });
       },
       searchCurseForge: async () => ok({ mods: [], total: 0, requiresKey: true, message: 'Для CurseForge нужен API-ключ. Получите его на console.curseforge.com и вставьте в настройках.' }),
-      install: async ({ instanceId, projectId }) => {
+      install: async ({ instanceId, projectId, type = 'mod' }) => {
         await delay(null, 900);
-        installed[instanceId] = [...(installed[instanceId] || []), `${projectId}-demo.jar`];
+        const ext = type === 'mod' ? '.jar' : '.zip';
+        const key = `${instanceId}:${type}`;
+        installed[key] = [...(installed[key] || []), `${projectId}-demo${ext}`];
         const instance = instances.find((i) => i.id === instanceId);
-        if (instance) instance.modsCount = (instance.modsCount || 0) + 1;
-        return ok({ ok: true, files: [`${projectId}-demo.jar`], missingDependencies: [] });
+        if (instance && type === 'mod') instance.modsCount = (instance.modsCount || 0) + 1;
+        return ok({ ok: true, files: [`${projectId}-demo${ext}`], missingDependencies: [] });
       },
       installCurseForge: () => ({ ok: false, error: 'Нужен API-ключ CurseForge' }),
-      installed: (instanceId) => ok((installed[instanceId] || []).map((name) => ({ name, enabled: !name.endsWith('.disabled'), size: 1024 * 512 }))),
-      remove: ({ instanceId, name }) => {
-        installed[instanceId] = (installed[instanceId] || []).filter((n) => n !== name);
+      installed: (instanceId, type = 'mod') =>
+        ok(
+          (installed[`${instanceId}:${type}`] || (type === 'mod' ? installed[instanceId] : []) || []).map((name) => ({
+            name,
+            enabled: !name.endsWith('.disabled'),
+            size: 1024 * 512
+          }))
+        ),
+      remove: ({ instanceId, name, type = 'mod' }) => {
+        const key = `${instanceId}:${type}`;
+        installed[key] = (installed[key] || []).filter((n) => n !== name);
         return ok({ ok: true });
       },
-      toggle: ({ instanceId, name }) => {
-        installed[instanceId] = (installed[instanceId] || []).map((n) => (n === name ? (n.endsWith('.jar') ? `${n}.disabled` : n.replace(/\.disabled$/, '')) : n));
+      toggle: ({ instanceId, name, type = 'mod' }) => {
+        const key = `${instanceId}:${type}`;
+        installed[key] = (installed[key] || []).map((n) =>
+          n === name ? (n.endsWith('.jar') || n.endsWith('.zip') ? `${n}.disabled` : n.replace(/\.disabled$/, '')) : n
+        );
         return ok({ ok: true });
+      },
+      addFile: ({ instanceId, name, type = 'mod' }) => {
+        installed[`${instanceId}:${type}`] = [...(installed[`${instanceId}:${type}`] || []), name];
+        return ok({ ok: true, name });
       },
       setCurseForgeKey: () => ok({ ok: true })
     },

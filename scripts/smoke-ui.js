@@ -95,22 +95,41 @@ function check(name, condition, extra = '') {
   await sleep(1200);
   check('офлайн-аккаунт добавлен', $$('#accounts-list .account-item').length === 2, `${$$('#accounts-list .account-item').length} аккаунтов`);
 
-  // Моды
-  window.document.querySelector('[data-page="mods"]').click();
-  await sleep(300);
-  $('#mods-query').value = 'sodium';
-  $('#btn-mods-search').click();
+  // Сборка: моды / ресурспаки / шейдеры
+  window.document.querySelector('[data-page="content"]').click();
+  await sleep(400);
+  check('страница сборки открыта', $('#page-content').classList.contains('active'));
+  check('разделы модов/ресурспаков/шейдеров', $$('.instance-nav-item[data-kind]').length === 3, `${$$('.instance-nav-item[data-kind]').length}`);
+  check('таблица файлов отрисована', $('.file-table').textContent.includes('Название'));
+
+  $('#btn-content-find').click();
+  await sleep(150);
+  check('поиск открывается', $('#browse').hidden === false);
+  $('#content-query').value = 'sodium';
+  $('#btn-browse-search').click();
   await sleep(800);
-  check('поиск модов вернул результаты', $$('#mods-results .mod-card').length > 0, `${$$('#mods-results .mod-card').length} модов`);
-  const installBtn = $('[data-install-mod]');
+  check('поиск вернул результаты', $$('#browse-results .result-row').length > 0, `${$$('#browse-results .result-row').length} результатов`);
+  const installBtn = $('[data-install]');
   if (installBtn) {
     installBtn.click();
     await sleep(1200);
-    check('мод установлен (карточка обновилась)', installBtn.textContent.includes('Установлено'), installBtn.textContent);
-    check('список установленных обновился', $$('#installed-mods .installed-item').length >= 1 && $('#installed-mods').textContent.includes('sodium'), $('#installed-mods').textContent.trim());
+    check('мод установлен', installBtn.textContent.includes('Установлено'), installBtn.textContent);
+    check('файл появился в таблице', $$('#installed-list .file-row').length >= 1, `${$$('#installed-list .file-row').length} строк`);
   } else {
-    check('кнопка установки мода найдена', false);
+    check('кнопка установки найдена', false);
   }
+  $('#btn-browse-close').click();
+
+  // Ресурспаки: переключение раздела и пустое состояние
+  window.document.querySelector('[data-kind="resourcepack"]').click();
+  await sleep(400);
+  check('раздел ресурспаков активен', $('#content-title').textContent === 'Ресурспаки', $('#content-title').textContent);
+  check('у ресурспаков свой список', $('#installed-list').textContent.trim().length === 0 || $('#files-empty').hidden === false);
+
+  // Шейдеры
+  window.document.querySelector('[data-kind="shader"]').click();
+  await sleep(400);
+  check('раздел шейдеров активен', $('#content-title').textContent === 'Шейдеры', $('#content-title').textContent);
 
   // Настройки
   window.document.querySelector('[data-page="settings"]').click();

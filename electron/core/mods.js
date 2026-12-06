@@ -13,9 +13,10 @@ const MODRINTH = 'https://api.modrinth.com/v2';
 const CURSEFORGE = 'https://api.curseforge.com/v1';
 
 class Mods {
-  constructor({ dataDir, fetchImpl = fetch }) {
+  constructor({ dataDir, fetchImpl = fetch, downloadImpl = download }) {
     this.dataDir = dataDir;
     this.fetchImpl = fetchImpl;
+    this.download = downloadImpl;
     this.settingsFile = path.join(dataDir, 'settings.json');
   }
 
@@ -46,11 +47,23 @@ class Mods {
     return { ok: true };
   }
 
-  /** Поиск в Modrinth с фильтрами по версии игры и загрузчику. */
-  async searchModrinth({ query = '', version, loader, limit = 20, offset = 0, sort = 'relevance' } = {}) {
+  /** Типы проектов Modrinth: моды, ресурспаки и шейдеры. */
+  static get PROJECT_TYPES() {
+    return ['mod', 'resourcepack', 'shader'];
+  }
+
+  /**
+   * Поиск в Modrinth с фильтрами по версии игры, загрузчику и типу проекта.
+   * @param {object} opts
+   * @param {'mod'|'resourcepack'|'shader'} [opts.type] тип проекта
+   */
+  async searchModrinth({ query = '', version, loader, limit = 20, offset = 0, sort = 'relevance', type = 'mod' } = {}) {
     const facets = [];
     if (version) facets.push([`versions:${version}`]);
-    if (loader && loader !== 'vanilla') facets.push([`categories:${loader}`]);
+    // Загрузчик и категория типа проекта задаются разными фасетами Modrinth,
+    // поэтому для ресурспаков/шейдеров загрузчик не передаём.
+    if (type === 'mod' && loader && loader !== 'vanilla') facets.push([`categories:${loader}`]);
+    if (type === 'resourcepack' || type === 'shader') facets.push([`project_type:${type}`]);
 
     const params = new URLSearchParams();
     if (query) params.set('query', query);
@@ -75,16 +88,17 @@ class Mods {
         categories: hit.categories || [],
         loaders: hit.loaders || hit.categories || [],
         gameVersions: hit.versions || [],
-        url: `https://modrinth.com/${hit.project_type || 'mod'}/${hit.slug}`
+        type: hit.project_type || type,
+        url: `https://modrinth.com/${hit.project_type || type}/${hit.slug}`
       }))
     };
   }
 
   /** Версии проекта, подходящие под игру/загрузчик. */
-  async modrinthVersions(projectId, { version, loader } = {}) {
+  async modrinthVersions(projectId, { version, loader, type = 'mod' } = {}) {
     const params = new URLSearchParams();
     if (version) params.set('game_versions', JSON.stringify([version]));
-    if (loader && loader !== 'vanilla') params.set('loaders', JSON.stringify([loader]));
+    if (type === 'mod' && loader && loader !== 'vanilla') params.set('loaders', JSON.stringify([loader]));
     const data = await this.request(`${MODRINTH}/project/${encodeURIComponent(projectId)}/version?${params.toString()}`);
     return (data || []).map((v) => ({
       id: v.id,
@@ -108,8 +122,11 @@ class Mods {
    * Установка мода в папку mods инстанса.
    * @returns {Promise<{ok:boolean, files:string[], missingDependencies:string[]}>}
    */
-  async installModrinth(projectId, { modsDir, version, loader, onProgress = () => {}, signal = null, installDeps = true } = {}) {
-    const versions = await this.modrinthVersions(projectId, { version, loader });
+  async installModrinth(
+    projectId,
+    { modsDir, version, loader, type = 'mod', onProgress = () => {}, signal = null, installDeps = true } = {}
+  ) {
+    const versions = await this.modrinthVersions(projectId, { version, loader, type });
     if (!versions.length) {
       throw new Error(`Нет подходящей версии мода для Minecraft ${version || '?'} / ${loader || 'любой загрузчик'}`);
     }
@@ -119,11 +136,12 @@ class Mods {
 
     await fsp.mkdir(modsDir, { recursive: true });
     const dest = path.join(modsDir, file.filename);
-    await download(file.url, dest, { signal, onProgress: (p) => onProgress({ ...p, name: file.filename }) });
+    await this.download(file.url, dest, { signal, onProgress: (p) => onProgress({ ...p, name: file.filename }) });
 
     const installed = [file.filename];
     const missing = [];
-    if (installDeps) {
+    // Зависимости есть только у модов; ресурспаки и шейдеры самодостаточны.
+    if (installDeps && type === 'mod') {
       for (const dep of chosen.dependencies || []) {
         if (dep.dependency_type !== 'required') continue;
         if (!dep.project_id) {
@@ -135,6 +153,7 @@ class Mods {
             modsDir,
             version,
             loader,
+            type,
             signal,
             onProgress,
             installDeps: false
@@ -148,8 +167,13 @@ class Mods {
     return { ok: true, files: installed, missingDependencies: missing };
   }
 
+  /** Классы CurseForge для типов проектов. */
+  static get CURSEFORGE_CLASSES() {
+    return { mod: 6, resourcepack: 12, shader: 6552 };
+  }
+
   /** Поиск CurseForge (нужен ключ из консоли CurseForge). */
-  async searchCurseForge({ query = '', version, loader, limit = 20, offset = 0 } = {}) {
+  async searchCurseForge({ query = '', version, loader, limit = 20, offset = 0, type = 'mod' } = {}) {
     const apiKey = await this.getCurseForgeKey();
     if (!apiKey) {
       return {
@@ -162,14 +186,14 @@ class Mods {
 
     const params = new URLSearchParams();
     params.set('gameId', '432');
-    params.set('classId', '6');
+    params.set('classId', String(Mods.CURSEFORGE_CLASSES[type] || 6));
     params.set('searchFilter', query);
     params.set('pageSize', String(Math.min(limit, 50)));
     params.set('index', String(offset));
     params.set('sortField', '2');
     params.set('sortOrder', 'desc');
     if (version) params.set('gameVersion', version);
-    if (loader) params.set('modLoaderType', String(loader === 'forge' ? 1 : loader === 'fabric' ? 4 : loader === 'quilt' ? 5 : 6));
+    if (type === 'mod' && loader) params.set('modLoaderType', String(loader === 'forge' ? 1 : loader === 'fabric' ? 4 : loader === 'quilt' ? 5 : 6));
 
     const data = await this.request(`${CURSEFORGE}/mods/search?${params.toString()}`, {
       headers: { 'x-api-key': apiKey }
@@ -187,6 +211,7 @@ class Mods {
         downloads: mod.downloadCount,
         categories: (mod.categories || []).map((c) => c.slug),
         gameVersions: mod.gameVersions || [],
+        type,
         url: mod.links ? mod.links.websiteUrl : ''
       }))
     };
@@ -203,8 +228,16 @@ class Mods {
     await fsp.mkdir(modsDir, { recursive: true });
     const url = file.downloadUrl || `https://edge.forgecdn.net/files/${Math.floor(file.id / 1000)}/${file.id % 1000}/${file.fileName}`;
     const dest = path.join(modsDir, file.fileName);
-    await download(url, dest, { signal, onProgress });
+    await this.download(url, dest, { signal, onProgress });
     return { ok: true, files: [file.fileName] };
+  }
+
+  /** Скачать файл в произвольную папку (ресурспаки, шейдеры). */
+  async downloadInto(url, destDir, filename, { onProgress = () => {}, signal = null } = {}) {
+    await fsp.mkdir(destDir, { recursive: true });
+    const dest = path.join(destDir, path.basename(filename));
+    await this.download(url, dest, { signal, onProgress: (p) => onProgress({ ...p, name: path.basename(filename) }) });
+    return { ok: true, files: [path.basename(filename)] };
   }
 
   /** Удаление мода из папки. */

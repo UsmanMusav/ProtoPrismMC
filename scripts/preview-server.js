@@ -57,6 +57,9 @@ const server = http.createServer((req, res) => {
     req.url = '/src/' + req.url.slice('/app/'.length);
   } else if (req.url === '/favicon.ico') {
     req.url = '/site/favicon.ico';
+  } else if (/^\/(styles\.css|site\.js|assets\/|favicon\.ico)/.test(req.url)) {
+    // Относительные ссылки из site/index.html при открытии с корня.
+    req.url = '/site' + req.url;
   }
   const file = resolvePath(req.url || '/');
   if (!file) {

@@ -26,7 +26,7 @@
 
       <nav class="nav">
         <button class="nav-item active" data-page="home">Играть</button>
-        <button class="nav-item" data-page="mods">Моды</button>
+        <button class="nav-item" data-page="content">Сборка</button>
         <button class="nav-item" data-page="settings">Настройки</button>
       </nav>
 
@@ -86,43 +86,68 @@
         </details>
       </section>
 
-      <!-- МОДЫ -->
-      <section class="page" id="page-mods">
+      <!-- СБОРКА: моды, ресурспаки, шейдеры -->
+      <section class="page" id="page-content">
         <header class="page-head">
           <div>
-            <h1>Моды</h1>
-            <p class="muted">Поиск и установка в выбранную сборку через Modrinth</p>
+            <h1>Сборка</h1>
+            <p class="muted" id="content-instance-sub">Выберите сборку</p>
           </div>
-          <select id="mods-instance" class="select"></select>
+          <select id="content-instance" class="select instance-select"></select>
         </header>
 
-        <div class="mods-toolbar">
-          <input type="text" id="mods-query" class="input" placeholder="Название мода, например: sodium, jei, create" />
-          <select id="mods-source" class="select">
-            <option value="modrinth">Modrinth</option>
-            <option value="curseforge">CurseForge</option>
-          </select>
-          <select id="mods-loader" class="select">
-            <option value="">Любой загрузчик</option>
-            <option value="fabric">Fabric</option>
-            <option value="forge">Forge</option>
-            <option value="neoforge">NeoForge</option>
-            <option value="quilt">Quilt</option>
-          </select>
-          <button class="btn primary" id="btn-mods-search">Искать</button>
-        </div>
-        <p class="muted small mods-hint" id="mods-hint" hidden></p>
+        <div class="instance-shell">
+          <nav class="instance-nav">
+            <button class="instance-nav-item active" data-kind="mod">
+              <span>Моды</span><span class="count" id="count-mod">0</span>
+            </button>
+            <button class="instance-nav-item" data-kind="resourcepack">
+              <span>Ресурспаки</span><span class="count" id="count-resourcepack">0</span>
+            </button>
+            <button class="instance-nav-item" data-kind="shader">
+              <span>Шейдеры</span><span class="count" id="count-shader">0</span>
+            </button>
+            <div class="instance-nav-sep"></div>
+            <button class="instance-nav-item ghost-link" id="btn-content-folder">Открыть папку</button>
+            <button class="instance-nav-item ghost-link" id="btn-content-edit">Настройки сборки</button>
+          </nav>
 
-        <div class="mods-layout">
-          <div class="mods-results" id="mods-results">
-            <div class="empty">Введите запрос и нажмите «Искать». Популярное: <button class="chip-btn" data-query="sodium">Sodium</button><button class="chip-btn" data-query="jei">JEI</button><button class="chip-btn" data-query="create">Create</button></div>
-          </div>
-          <div class="card installed-card">
-            <div class="card-head">
-              <h3>Установлено</h3>
-              <span class="muted small" id="installed-count">0</span>
+          <div class="instance-main">
+            <div class="content-head">
+              <div class="content-title" id="content-title">Моды</div>
+              <div class="content-actions">
+                <button class="btn ghost" id="btn-content-add-file">Добавить файл</button>
+                <button class="btn primary" id="btn-content-find">Найти в Modrinth</button>
+              </div>
             </div>
-            <div id="installed-mods" class="installed-list"></div>
+
+            <p class="muted small mods-hint" id="mods-hint" hidden></p>
+
+            <div class="file-table">
+              <div class="file-table-head">
+                <span class="col-on"></span>
+                <span class="col-name">Название</span>
+                <span class="col-size">Размер</span>
+                <span class="col-actions"></span>
+              </div>
+              <div id="installed-list" class="file-rows"></div>
+            </div>
+            <p class="muted small files-empty" id="files-empty" hidden></p>
+
+            <div class="browse" id="browse" hidden>
+              <div class="browse-head">
+                <input type="text" id="content-query" class="input" placeholder="Название проекта, например: sodium, faithful, complementary" />
+                <select id="content-source" class="select">
+                  <option value="modrinth">Modrinth</option>
+                  <option value="curseforge">CurseForge</option>
+                </select>
+                <button class="btn primary" id="btn-browse-search">Искать</button>
+                <button class="link" id="btn-browse-close">закрыть</button>
+              </div>
+              <div class="browse-results" id="browse-results">
+                <div class="empty">Введите запрос и нажмите «Искать».</div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -301,6 +326,8 @@
       </div>
     </div>
   </div>
+
+  <input type="file" id="file-picker" hidden accept=".jar,.zip" />
 
   <div class="toast" id="toast" hidden></div>
 

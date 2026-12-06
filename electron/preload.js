@@ -55,9 +55,11 @@ contextBridge.exposeInMainWorld('protoprism', {
     searchCurseForge: (params) => invoke('mods:curseforge', params),
     install: (params) => invoke('mods:install', params),
     installCurseForge: (params) => invoke('mods:installCurseForge', params),
-    installed: (instanceId) => invoke('mods:installed', instanceId),
+    // type: 'mod' | 'resourcepack' | 'shader'
+    installed: (instanceId, type) => invoke('mods:installed', instanceId, type),
     remove: (params) => invoke('mods:remove', params),
     toggle: (params) => invoke('mods:toggle', params),
+    addFile: (params) => invoke('mods:addFile', params),
     setCurseForgeKey: (key) => invoke('mods:setKey', key)
   },
   launcher: {

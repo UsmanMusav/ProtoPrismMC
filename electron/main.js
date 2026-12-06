@@ -207,39 +207,87 @@ handle('instances:installLoader', async (id) => {
   }
 });
 
-// ---------- Моды ----------
-handle('mods:search', async (params) => mods.searchModrinth(params || {}));
-handle('mods:curseforge', async (params) => mods.searchCurseForge(params || {}));
+// ---------- Моды, ресурспаки и шейдеры ----------
+// Один и тот же набор обработчиков обслуживает три раздела: тип проекта
+// ('mod' | 'resourcepack' | 'shader') определяет папку и фильтры поиска.
+const CONTENT_KINDS = {
+  mod: { dir: (id) => instances.modsDir(id), label: 'мода' },
+  resourcepack: {
+    dir: (id) => path.join(instances.gameDir(id), 'resourcepacks'),
+    label: 'ресурспака'
+  },
+  shader: {
+    dir: (id) => path.join(instances.gameDir(id), 'shaderpacks'),
+    label: 'шейдера'
+  }
+};
+
+function kindOf(value) {
+  return CONTENT_KINDS[value] ? value : 'mod';
+}
+
+handle('mods:search', async (params) => {
+  const kind = kindOf(params && params.type);
+  return mods.searchModrinth({ ...(params || {}), type: kind });
+});
+handle('mods:curseforge', async (params) => {
+  const kind = kindOf(params && params.type);
+  return mods.searchCurseForge({ ...(params || {}), type: kind });
+});
 handle('mods:setKey', async (key) => {
   await mods.setCurseForgeKey(key);
   await settings.set({ curseforgeApiKey: key });
   return { ok: true };
 });
-handle('mods:install', async ({ instanceId, projectId, source }) => {
+
+handle('mods:install', async ({ instanceId, projectId, source, type }) => {
   const instance = await instances.get(instanceId);
-  if (!instance) throw new Error('Инстанс не найден');
-  const modsDir = instances.modsDir(instanceId);
+  if (!instance) throw new Error('Сборка не найдена');
+  const kind = kindOf(type);
+  const target = CONTENT_KINDS[kind].dir(instanceId);
   if (source === 'curseforge') {
     return mods.installCurseForge(projectId, {
-      modsDir,
-      onProgress: (p) => emit('progress', { phase: 'mod', ...p })
+      modsDir: target,
+      onProgress: (p) => emit('progress', { phase: 'content', kind, ...p })
     });
   }
   return mods.installModrinth(projectId, {
-    modsDir,
+    modsDir: target,
+    type: kind,
     version: instance.version,
     loader: instance.loader === 'vanilla' ? undefined : instance.loader,
-    onProgress: (p) => emit('progress', { phase: 'mod', ...p })
+    onProgress: (p) => emit('progress', { phase: 'content', kind, ...p })
   });
 });
 handle('mods:installCurseForge', async (params) => {
   const instance = await instances.get(params.instanceId);
-  if (!instance) throw new Error('Инстанс не найден');
-  return mods.installCurseForge(params.projectId, { modsDir: instances.modsDir(params.instanceId) });
+  if (!instance) throw new Error('Сборка не найдена');
+  return mods.installCurseForge(params.projectId, {
+    modsDir: CONTENT_KINDS[kindOf(params.type)].dir(params.instanceId)
+  });
 });
-handle('mods:installed', async (instanceId) => mods.list(instances.modsDir(instanceId)));
-handle('mods:remove', async ({ instanceId, name }) => mods.remove(instances.modsDir(instanceId), name));
-handle('mods:toggle', async ({ instanceId, name }) => mods.toggle(instances.modsDir(instanceId), name));
+handle('mods:installed', async (instanceId, type) =>
+  mods.list(CONTENT_KINDS[kindOf(type)].dir(instanceId))
+);
+handle('mods:remove', async ({ instanceId, name, type }) =>
+  mods.remove(CONTENT_KINDS[kindOf(type)].dir(instanceId), name)
+);
+handle('mods:toggle', async ({ instanceId, name, type }) =>
+  mods.toggle(CONTENT_KINDS[kindOf(type)].dir(instanceId), name)
+);
+
+// Добавление своего файла в папку раздела (копия из выбранного на диске).
+handle('mods:addFile', async ({ instanceId, name, type, data }) => {
+  const kind = kindOf(type);
+  const dir = CONTENT_KINDS[kind].dir(instanceId);
+  const safe = path.basename(String(name || ''));
+  if (!safe) throw new Error('Некорректное имя файла');
+  const buffer = Buffer.from(data || []);
+  if (!buffer.length) throw new Error('Файл пустой');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, safe), buffer);
+  return { ok: true, name: safe };
+});
 
 // ---------- Настройки ----------
 handle('settings:get', async () => settings.get());
