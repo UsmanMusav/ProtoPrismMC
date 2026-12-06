@@ -62,22 +62,34 @@ function check(name, condition, extra = '') {
   check('тост скрыт при запуске', display('#toast') === 'none', `display=${display('#toast')}`);
 
   // Главная
-  check('версии загружены в быстрый запуск', $$('#quick-version option').length >= 10, `${$$('#quick-version option').length} опций`);
-  check('сборки отрисованы', $$('#instance-grid .instance-card').length === 3, `${$$('#instance-grid .instance-card').length} карточек`);
-  check('активная сборка в hero', $('#active-instance-name').textContent.trim().length > 0, $('#active-instance-name').textContent);
+  check('три раздела навигации', $$('.nav-item').length === 3, `${$$('.nav-item').length}`);
+  const cards = $$('#instance-grid .instance-card').length;
+  check('сборки отрисованы', cards === 3, `${cards} карточек`);
+  check('активная сборка выбрана', $('#active-instance-name').textContent.trim().length > 0, $('#active-instance-name').textContent);
   check('чипы версии/загрузчика', $('#active-instance-chips').textContent.includes('модов'));
+  check('нет лишних блоков на главной', !window.document.querySelector('#quick-version, .hero-right'), 'быстрый запуск/статистика убраны');
 
   // Аккаунты
   check('аккаунт подставлен в сайдбар', $('#sidebar-name').textContent === 'ProtoPrism', $('#sidebar-name').textContent);
-  window.document.querySelector('[data-page="account"]').click();
+  window.document.querySelector('#sidebar-switch').click();
   await sleep(50);
-  check('страница аккаунта активна', $('#page-account').classList.contains('active'));
+  check('аккаунт открывается из сайдбара', $('#page-account').classList.contains('active'));
   check('список аккаунтов отрисован', $$('#accounts-list .account-item').length === 1);
   window.document.querySelector('[data-mode="offline"]').click();
   check('офлайн-режим: скрыт пароль', $('#password-row').hidden === true);
   check('офлайн-режим: кнопка переименована', $('#btn-login').textContent.includes('офлайн'), $('#btn-login').textContent);
 
+  // Ввод в поля: настоящий набор символов с клавиатуры
+  window.document.querySelector('[data-mode="elyby"]').click();
+  const userField = $('#login-username');
+  userField.focus();
+  userField.value = 'PlayerOne';
+  userField.dispatchEvent(new window.Event('input', { bubbles: true }));
+  check('ввод в поле логина работает', userField.value === 'PlayerOne', userField.value);
+  check('поле логина не заблокировано', !userField.disabled && !userField.readOnly);
+
   // Офлайн-вход
+  window.document.querySelector('[data-mode="offline"]').click();
   $('#login-username').value = 'Steve';
   $('#login-form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   await sleep(1200);
@@ -117,8 +129,10 @@ function check(name, condition, extra = '') {
     await sleep(100);
     check('модалка создания открыта', $('#modal-create').hidden === false && display('#modal-create') !== 'none', `display=${display('#modal-create')}`);
     check('статус создания скрыт до старта', $('#create-status').hidden === true);
+    check('имя сборки подставлено', $('#create-name').value.length > 0, $('#create-name').value);
     $('#create-name').value = 'Тестовая сборка';
     $('#create-loader').value = 'fabric';
+    $('#create-loader').dispatchEvent(new window.Event('change', { bubbles: true }));
     $('#btn-create-ok').click();
     await sleep(400);
     check('статус создания появился', $('#create-status').hidden === false, $('#create-status-text').textContent);

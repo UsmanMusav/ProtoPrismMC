@@ -113,8 +113,8 @@ function renderAccounts() {
       $('#sidebar-avatar').style.backgroundImage = '';
     }
   } else {
-    $('#sidebar-name').textContent = 'Не выполнен вход';
-    $('#sidebar-type').textContent = 'Нажмите ⇄ или «Аккаунт»';
+    $('#sidebar-name').textContent = 'Войти в аккаунт';
+    $('#sidebar-type').textContent = 'Ely.by или офлайн';
     $('#sidebar-avatar').textContent = '?';
     $('#sidebar-avatar').style.backgroundImage = '';
   }
@@ -180,7 +180,7 @@ async function loadAccounts() {
 function setAuthMode(mode) {
   state.authMode = mode;
   $$('#auth-tabs .tab').forEach((tab) => tab.classList.toggle('active', tab.dataset.mode === mode));
-  $('#auth-server-row').hidden = mode !== 'custom';
+  if ($('#auth-server-row')) $('#auth-server-row').hidden = mode !== 'custom';
   $('#password-row').hidden = mode === 'offline';
   $('#otp-row').hidden = mode !== 'elyby';
   $('#username-label').textContent = mode === 'offline' ? 'Ник в игре' : 'Логин или e-mail';
@@ -244,11 +244,10 @@ async function loadVersions(force = false) {
   try {
     const data = await call(api.versions.list({ force }));
     state.versions = data.versions;
-    $('#stat-versions').textContent = data.versions.length;
-    const options = data.versions.map((v) => `<option value="${escapeHtml(v.id)}">${escapeHtml(v.id)}${v.latest ? ' · latest' : ''}</option>`).join('');
-    $('#quick-version').innerHTML = options;
+    state.latestVersion = data.latest || (data.versions[0] && data.versions[0].id) || '';
+    const options = data.versions.map((v) => `<option value="${escapeHtml(v.id)}">${escapeHtml(v.id)}${v.latest ? ' — последняя' : ''}</option>`).join('');
     $('#create-version').innerHTML = options;
-    if (data.latest) $('#quick-version').value = data.latest;
+    if (state.latestVersion) $('#create-version').value = state.latestVersion;
     if (!state.versions.length) {
       $('#launch-status').textContent = 'Не удалось получить список версий — проверьте интернет';
     }
@@ -258,11 +257,7 @@ async function loadVersions(force = false) {
   }
 }
 
-$('#btn-refresh-versions').addEventListener('click', async () => {
-  toast('Обновляю список версий...');
-  await loadVersions(true);
-  await loadInstances();
-});
+
 
 /* ---------------- Инстансы ---------------- */
 
@@ -270,7 +265,7 @@ function instanceChips(instance) {
   if (!instance) return '';
   const chips = [
     `<span class="chip accent">${escapeHtml(instance.version)}</span>`,
-    `<span class="badge ${escapeHtml(instance.loader)}">${escapeHtml(loaderLabel(instance.loader))}${instance.loaderVersion ? ` ${escapeHtml(instance.loaderVersion)}` : ''}</span>`,
+    `<span class="chip">${escapeHtml(loaderLabel(instance.loader))}${instance.loaderVersion ? ` ${escapeHtml(instance.loaderVersion)}` : ''}</span>`,
     `<span class="chip">${instance.modsCount || 0} модов</span>`,
     `<span class="chip">${escapeHtml(instance.memory ? instance.memory.max : '4G')} ОЗУ</span>`
   ];
@@ -279,31 +274,33 @@ function instanceChips(instance) {
 
 function renderHero() {
   const instance = state.instances.find((i) => i.id === state.activeInstanceId) || state.instances[0] || null;
+  const folderBtn = $('#btn-open-folder');
   if (instance) {
     state.activeInstanceId = instance.id;
     $('#active-instance-name').textContent = instance.name;
     $('#active-instance-chips').innerHTML = instanceChips(instance);
-    $('#home-subtitle').textContent = `Последний запуск: ${timeAgo(instance.lastPlayed)}`;
-    $('#stat-instances').textContent = state.instances.length;
-    const totalMods = state.instances.reduce((sum, i) => sum + (i.modsCount || 0), 0);
-    $('#stat-mods').textContent = totalMods;
+    $('#home-subtitle').textContent = `Minecraft ${instance.version} · ${loaderLabel(instance.loader)}`;
+    folderBtn.hidden = false;
+    folderBtn.dataset.folder = instance.id;
   } else {
-    $('#active-instance-name').textContent = 'Сборка не выбрана';
-    $('#active-instance-chips').innerHTML = '<span class="chip">Создайте сборку, чтобы начать</span>';
-    $('#stat-instances').textContent = '0';
-    $('#stat-mods').textContent = '0';
+    $('#active-instance-name').textContent = 'Сборок пока нет';
+    $('#active-instance-chips').innerHTML = '';
+    $('#home-subtitle').textContent = 'Создайте первую сборку';
+    folderBtn.hidden = true;
   }
   updatePlayAvailability();
 }
 
 function renderInstances() {
   const grid = $('#instance-grid');
-  const recent = $('#recent-instances');
   const select = $('#mods-instance');
 
   if (!state.instances.length) {
-    grid.innerHTML = '<div class="empty">Сборок пока нет. Нажмите «Новая сборка», чтобы создать первую.</div>';
-    recent.innerHTML = '<div class="muted small">Здесь появятся ваши сборки.</div>';
+    grid.innerHTML = `<div class="empty">
+      <div class="empty-title">Сборок пока нет</div>
+      <div class="muted small">Создайте первую — выберите версию и загрузчик.</div>
+      <button class="btn primary" data-new-instance>Создать сборку</button>
+    </div>`;
     select.innerHTML = '';
     renderHero();
     return;
@@ -317,32 +314,21 @@ function renderInstances() {
           <h3>${escapeHtml(instance.name)}</h3>
           <div class="instance-sub">${escapeHtml(instance.version)} · ${escapeHtml(loaderLabel(instance.loader))}${instance.loaderVersion ? ' ' + escapeHtml(instance.loaderVersion) : ''}</div>
         </div>
-        <span class="badge ${escapeHtml(instance.loader)}">${escapeHtml(loaderLabel(instance.loader))}</span>
+        ${instance.id === state.activeInstanceId ? '<span class="badge accent">выбрана</span>' : ''}
       </div>
-      <div class="instance-sub">Модов: ${instance.modsCount || 0} · ${escapeHtml(timeAgo(instance.lastPlayed))}</div>
+      <div class="instance-sub">${instance.modsCount || 0} модов · ${escapeHtml(timeAgo(instance.lastPlayed))}</div>
       <div class="instance-actions">
         <button class="btn primary" data-play="${escapeHtml(instance.id)}">Играть</button>
         <button class="btn ghost" data-mods="${escapeHtml(instance.id)}">Моды</button>
-        <button class="btn ghost" data-folder="${escapeHtml(instance.id)}">Папка</button>
-        <button class="btn ghost" data-edit="${escapeHtml(instance.id)}">Настроить</button>
-        <button class="btn ghost" data-delete="${escapeHtml(instance.id)}">Удалить</button>
+        <button class="btn ghost" data-edit="${escapeHtml(instance.id)}">Изменить</button>
+        <button class="icon-btn" data-delete="${escapeHtml(instance.id)}" title="Удалить сборку">✕</button>
       </div>
     </div>
   `).join('');
 
-  const sorted = [...state.instances].sort((a, b) => (b.lastPlayed || b.createdAt || 0) - (a.lastPlayed || a.createdAt || 0)).slice(0, 4);
-  recent.innerHTML = sorted.map((instance) => `
-    <div class="instance-row ${instance.id === state.activeInstanceId ? 'active' : ''}" data-select="${escapeHtml(instance.id)}">
-      <div class="instance-icon">${escapeHtml(instance.name.slice(0, 1).toUpperCase())}</div>
-      <div class="instance-info">
-        <div class="instance-title">${escapeHtml(instance.name)}</div>
-        <div class="instance-sub">${escapeHtml(instance.version)} · ${escapeHtml(loaderLabel(instance.loader))} · ${escapeHtml(timeAgo(instance.lastPlayed))}</div>
-      </div>
-      <button class="btn ghost" data-play="${escapeHtml(instance.id)}">▶</button>
-    </div>
-  `).join('');
-
-  select.innerHTML = state.instances.map((i) => `<option value="${escapeHtml(i.id)}">${escapeHtml(i.name)} (${escapeHtml(i.version)})</option>`).join('');
+  select.innerHTML = state.instances
+    .map((i) => `<option value="${escapeHtml(i.id)}">${escapeHtml(i.name)} (${escapeHtml(i.version)})</option>`)
+    .join('');
   const known = state.instances.some((i) => i.id === state.modsInstanceId);
   if (!known) state.modsInstanceId = selectedInstanceId();
   if (state.modsInstanceId) select.value = state.modsInstanceId;
@@ -358,11 +344,25 @@ function selectedInstanceId() {
 }
 
 function wireInstanceButtons() {
-  $$('[data-select]').forEach((el) => el.addEventListener('click', (e) => {
-    if (e.target.closest('[data-play]')) return;
-    state.activeInstanceId = el.dataset.select;
+  $$('.instance-card').forEach((el) => el.addEventListener('click', (e) => {
+    if (e.target.closest('button')) return;
+    state.activeInstanceId = el.dataset.instance;
     renderInstances();
   }));
+
+  const folderBtn = $('#btn-open-folder');
+  if (folderBtn && !folderBtn.dataset.wired) {
+    folderBtn.dataset.wired = '1';
+    folderBtn.addEventListener('click', async () => {
+      const id = folderBtn.dataset.folder || selectedInstanceId();
+      if (!id) return;
+      try {
+        await call(api.instances.openFolder(id));
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    });
+  }
 
   $$('[data-play]').forEach((btn) => btn.addEventListener('click', async (e) => {
     e.stopPropagation();
@@ -416,32 +416,74 @@ async function loadInstances() {
   }
 }
 
+let editingId = null;
+
 function openEditInstance(id) {
   const instance = state.instances.find((i) => i.id === id);
   if (!instance) return;
-  const name = window.prompt('Название сборки', instance.name);
-  if (name === null) return;
-  const maxMem = window.prompt('Максимум ОЗУ (например 4G)', instance.memory ? instance.memory.max : '4G');
-  if (maxMem === null) return;
-  const memory = { ...(instance.memory || {}), max: maxMem };
-  call(api.instances.update(id, { name, memory }))
-    .then(() => loadInstances().then(() => toast('Сборка обновлена', 'success')))
-    .catch((err) => toast(err.message, 'error'));
+  editingId = id;
+  $('#edit-name').value = instance.name;
+  const max = instance.memory ? String(instance.memory.max) : '4G';
+  const select = $('#edit-memory');
+  if (!Array.from(select.options).some((o) => o.value === max)) {
+    select.insertAdjacentHTML('beforeend', `<option>${escapeHtml(max)}</option>`);
+  }
+  select.value = max;
+  $('#edit-hint').textContent = `${instance.version} · ${loaderLabel(instance.loader)}${instance.loaderVersion ? ' ' + instance.loaderVersion : ''}`;
+  $('#edit-error').textContent = '';
+  $('#modal-edit').hidden = false;
+  $('#edit-name').focus();
+  $('#edit-name').select();
 }
+
+function closeEditModal() {
+  editingId = null;
+  $('#modal-edit').hidden = true;
+}
+
+$('#btn-edit-cancel').addEventListener('click', closeEditModal);
+$('#modal-edit').addEventListener('click', (e) => {
+  if (e.target.id === 'modal-edit') closeEditModal();
+});
+$('#btn-edit-save').addEventListener('click', async () => {
+  if (!editingId) return;
+  const name = $('#edit-name').value.trim();
+  if (!name) {
+    $('#edit-error').textContent = 'Введите название сборки';
+    return;
+  }
+  const instance = state.instances.find((i) => i.id === editingId);
+  const memory = { ...((instance && instance.memory) || {}), max: $('#edit-memory').value };
+  try {
+    await call(api.instances.update(editingId, { name, memory }));
+    closeEditModal();
+    await loadInstances();
+    toast('Сборка обновлена', 'success');
+  } catch (err) {
+    $('#edit-error').textContent = err.message;
+  }
+});
 
 /* ---------------- Создание сборки ---------------- */
 
+function suggestedName() {
+  const version = $('#create-version').value || state.latestVersion || '';
+  const loader = $('#create-loader').value;
+  return `${loaderLabel(loader)} ${version}`.trim();
+}
+
 async function openCreateModal() {
   $('#create-error').textContent = '';
-  $('#create-name').value = '';
   if (!state.versions.length) await loadVersions();
-  const latest = state.versions.find((v) => v.latest);
-  if (latest) $('#create-version').value = latest.id;
+  if (state.latestVersion) $('#create-version').value = state.latestVersion;
   $('#create-loader').value = 'vanilla';
-  $('#create-loader-version').innerHTML = '<option value="">Автоматически</option>';
+  $('#create-loader-version').innerHTML = '<option value="">Последняя стабильная</option>';
+  $('#create-name').value = suggestedName();
+  nameEdited = false;
   resetCreateUi();
   $('#modal-create').hidden = false;
   $('#create-name').focus();
+  $('#create-name').select();
 }
 
 function closeCreateModal() {
@@ -449,7 +491,9 @@ function closeCreateModal() {
 }
 
 $('#btn-new-instance').addEventListener('click', openCreateModal);
-$('#btn-new-instance-2').addEventListener('click', openCreateModal);
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-new-instance]')) openCreateModal();
+});
 $('#btn-create-cancel').addEventListener('click', () => {
   if (createState.busy) {
     createState.cancelled = true;
@@ -465,8 +509,21 @@ $('#modal-create').addEventListener('click', (e) => {
   if (e.target.id === 'modal-create') closeCreateModal();
 });
 
-$('#create-version').addEventListener('change', refreshLoaderVersions);
-$('#create-loader').addEventListener('change', refreshLoaderVersions);
+let nameEdited = false;
+$('#create-name').addEventListener('input', () => {
+  nameEdited = $('#create-name').value.trim() !== suggestedName().trim();
+});
+function refreshSuggestedName() {
+  if (!nameEdited) $('#create-name').value = suggestedName();
+}
+$('#create-version').addEventListener('change', () => {
+  refreshSuggestedName();
+  refreshLoaderVersions();
+});
+$('#create-loader').addEventListener('change', () => {
+  refreshSuggestedName();
+  refreshLoaderVersions();
+});
 
 async function refreshLoaderVersions() {
   const mcVersion = $('#create-version').value;
@@ -539,7 +596,7 @@ function resetCreateUi() {
   $('#create-status').hidden = true;
   $('#create-status').classList.remove('warn', 'error');
   $('#btn-create-ok').disabled = false;
-  $('#btn-create-ok').textContent = 'Создать и установить';
+  $('#btn-create-ok').textContent = 'Создать';
   $('#btn-create-cancel').textContent = 'Отмена';
   $('#create-error').textContent = '';
 }
@@ -621,38 +678,17 @@ $('#btn-create-ok').addEventListener('click', async () => {
   createState.busy = false;
 });
 
-$('#btn-quick-create').addEventListener('click', async () => {
-  const version = $('#quick-version').value;
-  const loader = $('#quick-loader').value;
-  const name = `${loaderLabel(loader)} ${version}`;
-  const button = $('#btn-quick-create');
-  const label = loaderLabel(loader);
-
-  // Быстрое создание тоже не «молчит»: кнопка показывает этап и блокируется.
-  button.disabled = true;
-  button.textContent = loader === 'vanilla' ? 'Создаю…' : `Устанавливаю ${label}…`;
-  try {
-    const instance = await call(api.instances.create({ name, version, loader }));
-    if (loader !== 'vanilla') await call(api.instances.installLoader(instance.id));
-    state.activeInstanceId = instance.id;
-    await loadInstances();
-    toast('Готова сборка ' + name, 'success');
-  } catch (err) {
-    toast(err.message || 'Не удалось создать сборку', 'error');
-  } finally {
-    button.disabled = false;
-    button.textContent = 'Создать сборку';
-  }
-});
-
 /* ---------------- Запуск игры ---------------- */
 
 function updatePlayAvailability() {
   const playBtn = $('#btn-play');
   const hasInstance = Boolean(selectedInstanceId());
   playBtn.disabled = !hasInstance || state.loading;
+  const launchStatus = $('#launch-status');
   if (!hasInstance) {
-    $('#launch-status').textContent = 'Создайте сборку, чтобы начать';
+    launchStatus.textContent = 'Сначала создайте сборку';
+  } else if (!state.loading && !state.launched) {
+    launchStatus.textContent = 'Готово к запуску';
   }
 }
 
@@ -880,7 +916,6 @@ async function loadSettings() {
     $('#set-java-path').value = s.javaPath || '';
     $('#set-jvm-args').value = s.extraJvmArgs || '';
     $('#set-snapshots').checked = Boolean(s.showSnapshots);
-    $('#set-close').checked = Boolean(s.closeLauncherOnPlay);
     $('#set-curseforge').value = s.curseforgeApiKey || '';
   } catch (err) {
     console.warn(err);
@@ -892,8 +927,7 @@ $('#btn-save-settings').addEventListener('click', async () => {
     memory: { min: $('#set-mem-min').value.trim() || '1G', max: $('#set-mem-max').value.trim() || '4G' },
     javaPath: $('#set-java-path').value.trim(),
     extraJvmArgs: $('#set-jvm-args').value.trim(),
-    showSnapshots: $('#set-snapshots').checked,
-    closeLauncherOnPlay: $('#set-close').checked
+    showSnapshots: $('#set-snapshots').checked
   };
   try {
     await call(api.settings.set(patch));
@@ -1023,8 +1057,7 @@ async function init() {
     $('#about-node').textContent = info.node || '—';
     $('#about-cpu').textContent = info.cpu || '—';
     $('#root-dir').textContent = info.rootDir;
-    $('#stat-memory').textContent = `${info.totalMemoryGb || '—'} ГБ`;
-    $('#memory-hint').textContent = `Доступно ОЗУ: ${info.freeMemoryGb} ГБ из ${info.totalMemoryGb} ГБ. Рекомендуется не более 50% для игры.`;
+    $('#memory-hint').textContent = `На компьютере ${info.totalMemoryGb || '—'} ГБ ОЗУ — советуем не больше половины отдавать игре.`;
     if (state.settings) {
       const max = parseInt((state.settings.memory || {}).max, 10) || 4;
       if (info.totalMemoryGb && max > info.totalMemoryGb) {
