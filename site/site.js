@@ -261,7 +261,15 @@
       ? `Файлы релиза ${best.tag_name} раздаются прямо с этого сайта (зеркало GitHub Releases), оригиналы — на GitHub.`
       : `Файлы берутся из релиза ${best.tag_name} на GitHub.`;
 
-    let pill = `Версия ${best.tag_name}${bestDate ? ' · ' + bestDate : ''}`;
+    if (best.tag_name === 'nightly') {
+      const note = $('#release-note');
+      if (note) {
+        note.hidden = false;
+        note.textContent = 'Сейчас раздаётся ночная сборка (каждый прогон CI пересобирает её). Стабильный релиз появится после тега v* в main.';
+      }
+    }
+
+    let pill = `Версия ${best.tag_name === 'nightly' ? 'nightly · ' + bestDate : best.tag_name + (bestDate ? ' · ' + bestDate : '')}`;
     if (newest && newest.tag_name !== best.tag_name && !withAssets.some((r) => r.tag_name === newest.tag_name)) {
       pill = `Сборка ${best.tag_name} · ${bestDate}`;
       const note = $('#release-note');
@@ -355,6 +363,20 @@
       getJson(`${API}/releases?per_page=10`),
       getJson(API)
     ]);
+
+    // Если ни в одном обычном релизе нет файлов, ищем ночную сборку.
+    try {
+      const releases = results[0].status === 'fulfilled' ? results[0].value : [];
+      const hasAssets = Array.isArray(releases) && releases.some((r) => (r.assets || []).length > 0);
+      if (!hasAssets) {
+        const nightly = await getJson(`${API}/releases/tags/nightly`).catch(() => null);
+        if (nightly && (nightly.assets || []).length) {
+          results[0] = { status: 'fulfilled', value: [nightly, ...(Array.isArray(releases) ? releases : [])] };
+        }
+      }
+    } catch {
+      /* остаются обычные релизы */
+    }
 
     const [releasesResult, repoResult] = results;
 

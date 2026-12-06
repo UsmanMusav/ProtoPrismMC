@@ -159,7 +159,43 @@ function check(name, ok, extra = '') {
     check('нет сети: страница работает', $('#release-info').textContent.length > 0);
   }
 
-  // 6. Зеркало включено: ссылки ведут в downloads/, если файл там есть
+  // 6. Нет файлов в обычных релизах — сайт берёт nightly
+  {
+    const emptyRelease = {
+      tag_name: 'v0.1.0-alpha.15',
+      published_at: '2026-11-15T09:43:20Z',
+      prerelease: true,
+      assets: [],
+      body: 'preview'
+    };
+    const nightly = {
+      tag_name: 'nightly',
+      published_at: '2026-12-06T10:50:00Z',
+      prerelease: true,
+      assets: [
+        { name: 'MatronixLauncher-2.0.0-Setup.exe', size: 82000000, download_count: 0, browser_download_url: 'https://github.com/dl/nightly-setup.exe' },
+        { name: 'MatronixLauncher-2.0.0-Linux-x86_64.AppImage', size: 108000000, download_count: 0, browser_download_url: 'https://github.com/dl/nightly.AppImage' }
+      ]
+    };
+    const { window } = run({
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+      platform: 'Win32',
+      fetchImpl: async (url) => {
+        const target = String(url);
+        if (target.endsWith('/releases/tags/nightly')) return { ok: true, json: async () => nightly };
+        if (target.includes('/releases')) return { ok: true, json: async () => [emptyRelease] };
+        if (target === 'https://api.github.com/repos/MatronixOwner/MatronixLauncher') return { ok: true, json: async () => REPO };
+        return { ok: false, status: 404, json: async () => ({}) };
+      }
+    });
+    await wait(500);
+    const $ = (s) => window.document.querySelector(s);
+    check('nightly: кнопка Windows ведёт на nightly-файл', $('[data-dl="windows"]').href.includes('nightly-setup.exe'), $('[data-dl="windows"]').href);
+    check('nightly: пояснение показано', $('#release-note').hidden === false && /ночная/i.test($('#release-note').textContent), $('#release-note').textContent);
+    check('nightly: версия в пилюле', /nightly/.test($('#version-label').textContent), $('#version-label').textContent);
+  }
+
+  // 7. Зеркало включено: ссылки ведут в downloads/, если файл там есть
   {
     const { window } = run({
       userAgent: 'Mozilla/5.0 (X11; Linux x86_64)',
@@ -189,7 +225,7 @@ function check(name, ok, extra = '') {
     check('зеркало: пояснение в подзаголовке', /зеркало/i.test($('#download-sub').textContent), $('#download-sub').textContent.slice(0, 80));
   }
 
-  // 7. Содержимое страницы
+  // 8. Содержимое страницы
   {
     const { window } = run({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64)', platform: 'Linux x86_64' });
     await wait();

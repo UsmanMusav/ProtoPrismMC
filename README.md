@@ -69,8 +69,11 @@ npm run preview    # сайт: http://localhost:4173/   демо лаунчер�
 1. **GitHub Releases** — тег `v2.0.0` (постоянные прямые ссылки вида
    `https://github.com/<owner>/<repo>/releases/download/v2.0.0/<файл>`).
 2. **Actions → нужный запуск → Artifacts** — у каждого прогона CI, хранятся 90 дней.
-3. **Ночная сборка** — ручной запуск workflow создаёт предварительный релиз `nightly`
-   с файлами всех платформ.
+3. **Ночная сборка** — ручной запуск workflow создаёт/обновляет предварительный релиз `nightly`
+   с файлами всех платформ:
+   `https://github.com/UsmanMusav/ProtoPrismMC/releases/download/nightly/MatronixLauncher-2.0.0-Setup.exe`
+   (аналогично `...-Linux-x86_64.AppImage`, `...-Linux-x64.tar.gz`, `...-macOS-arm64.dmg`).
+   Сайт автоматически использует ночную сборку, если в обычных релизах нет файлов.
 
 Собрать самому:
 
