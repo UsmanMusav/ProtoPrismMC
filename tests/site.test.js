@@ -64,6 +64,13 @@ test('внешние ссылки открываются в новой вкла�
   }
 });
 
+test('favicon есть и подключён (иначе 404 в консоли)', () => {
+  assert.ok(fs.existsSync(path.join(root, 'site/favicon.ico')), 'нужен site/favicon.ico');
+  assert.match(html, /rel="icon" href="favicon\.ico"/);
+  const server = fs.readFileSync(path.join(root, 'scripts/preview-server.js'), 'utf8');
+  assert.ok(server.includes("'/favicon.ico'"), 'сервер предпросмотра отдаёт favicon');
+});
+
 test('все локальные ресурсы существуют', () => {
   const refs = [...html.matchAll(/(?:src|href)="(?!#|https?:)([^"]+)"/g)].map((m) => m[1]);
   assert.ok(refs.length >= 4);

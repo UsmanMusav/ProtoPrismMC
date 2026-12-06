@@ -52,6 +52,8 @@ const server = http.createServer((req, res) => {
     req.url = '/site/index.html';
   } else if (req.url === '/app' || req.url === '/app/') {
     req.url = '/src/index.html';
+  } else if (req.url === '/favicon.ico') {
+    req.url = '/site/favicon.ico';
   }
   const file = resolvePath(req.url || '/');
   if (!file) {
