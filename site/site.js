@@ -1,18 +1,19 @@
 'use strict';
 
 /**
- * Сайт MatronixLauncher: определение ОС и подстановка ссылок на последний
- * релиз из GitHub API. Если API недоступен, остаются ссылки на страницу релизов.
+ * Сайт MatronixLauncher. Все данные — из публичного GitHub API:
+ * статистика репозитория и история релизов. Если API недоступен,
+ * страница остаётся рабочей и ведёт на страницу релизов.
  */
 (function () {
   const REPO = 'MatronixOwner/MatronixLauncher';
-  const RELEASES_URL = `https://github.com/${REPO}/releases`;
-  const API_URL = `https://api.github.com/repos/${REPO}/releases/latest`;
+  const GITHUB = `https://github.com/${REPO}`;
+  const API = `https://api.github.com/repos/${REPO}`;
 
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
-  /* ---------- Определение платформы ---------- */
+  /* ---------- Платформа ---------- */
 
   function detectOS() {
     const ua = navigator.userAgent || '';
@@ -24,36 +25,27 @@
     return 'unknown';
   }
 
-  const OS_NAMES = {
-    windows: 'Windows',
-    linux: 'Linux',
-    macos: 'macOS',
-    mobile: 'телефон',
-    unknown: 'вашу систему'
-  };
-
   const os = detectOS();
 
   function applyOS() {
-    const label = {
+    const labels = {
       windows: 'Скачать для Windows',
       linux: 'Скачать для Linux',
       macos: 'Скачать для macOS',
       mobile: 'Скачать для ПК',
       unknown: 'Скачать лаунчер'
-    }[os];
-
-    $('#main-download-label').textContent = label;
-    $('#main-download').dataset.os = os;
-
-    const hint = {
+    };
+    const hints = {
       windows: 'Для Windows 10/11 (64-bit) — установщик .exe, ярлык появится на рабочем столе.',
       linux: 'Для Linux — AppImage (просто сделайте файл исполняемым). Есть портативный .tar.gz.',
       macos: 'Для macOS 11+ (Intel и Apple Silicon). Первый запуск: правый клик → «Открыть».',
       mobile: 'На телефоне лаунчер не запускается. Откройте сайт на компьютере или выберите систему ниже.',
       unknown: 'Выберите свою систему ниже: Windows, Linux или macOS.'
-    }[os];
-    $('#os-hint').textContent = hint;
+    };
+
+    $('#main-download-label').textContent = labels[os];
+    $('#main-download').dataset.os = os;
+    $('#os-hint').textContent = hints[os];
 
     $$('.dl-card').forEach((card) => {
       const recommended = card.dataset.os === os;
@@ -61,16 +53,13 @@
       const tag = card.querySelector('.tag');
       if (tag) tag.hidden = !recommended;
     });
-
-    // Кнопка в шапке и внизу ведут на конкретный файл нужной системы.
-    $('#cta-download').dataset.os = os;
   }
 
-  /* ---------- Ссылки на релиз ---------- */
+  /* ---------- Помощники ---------- */
 
   function pickAsset(assets, patterns) {
     for (const pattern of patterns) {
-      const found = assets.find((asset) => pattern.test(asset.name));
+      const found = (assets || []).find((asset) => pattern.test(asset.name));
       if (found) return found;
     }
     return null;
@@ -82,100 +71,326 @@
     return mb >= 1 ? `${mb.toFixed(1)} МБ` : `${Math.round(bytes / 1024)} КБ`;
   }
 
-  function setLink(selector, asset) {
+  function formatDate(value) {
+    if (!value) return '';
+    const date = new Date(value);
+    return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
+  function plural(n, one, few, many) {
+    const mod10 = n % 10;
+    const mod100 = n % 100;
+    if (mod10 === 1 && mod100 !== 11) return one;
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return few;
+    return many;
+  }
+
+  /**
+   * Ссылка на файл. Если на сайте есть зеркало релиза (папка downloads/,
+   * её наполняет workflow Pages), используем его — так скачивание не зависит
+   * от ограничений GitHub. Иначе ведём прямо на GitHub.
+   */
+  function isSafeAssetName(name) {
+    return Boolean(name) && !name.includes('/') && !name.includes('\\') && !name.includes('..');
+  }
+
+  async function probeMirror(assets) {
+    const enabled = document.documentElement.dataset.mirror !== 'off' && window.location.protocol !== 'file:';
+    if (!enabled || !assets.length) return new Set();
+
+    const names = [...new Set(assets.map((asset) => asset.name).filter(isSafeAssetName))];
+    const found = await Promise.all(names.map(async (name) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 1500);
+      try {
+        const res = await fetch(`downloads/${encodeURIComponent(name)}`, {
+          method: 'HEAD',
+          signal: controller.signal
+        });
+        return res.ok ? name : null;
+      } catch {
+        return null;
+      } finally {
+        clearTimeout(timer);
+      }
+    }));
+    return new Set(found.filter(Boolean));
+  }
+
+  function assetHref(asset, mirrored) {
+    if (!asset) return null;
+    if (mirrored.has(asset.name)) return `downloads/${encodeURIComponent(asset.name)}`;
+    return asset.browser_download_url;
+  }
+
+  function setLink(selector, asset, mirrored) {
     const el = $(selector);
     if (!el || !asset) return;
-    el.href = asset.browser_download_url;
-    el.title = `${asset.name} · ${sizeLabel(asset.size)}`;
+    el.href = assetHref(asset, mirrored);
+    el.title = `${asset.name} · ${sizeLabel(asset.size)}`.trim();
   }
 
   function setMeta(selector, asset, suffix) {
     const el = $(selector);
     if (!el || !asset) return;
-    el.dataset.href = asset.browser_download_url;
     el.textContent = `${asset.name} · ${sizeLabel(asset.size)}`.trim();
     el.title = suffix ? `${asset.name}\n${suffix}` : asset.name;
   }
 
-  function renderRelease(release) {
-    const assets = Array.isArray(release.assets) ? release.assets : [];
+  /** Свежий релиз может быть без файлов — берём последний, где есть сборки. */
+  function pickRelease(releases) {
+    const withAssets = releases.filter((release) => (release.assets || []).length > 0);
+    return {
+      best: withAssets[0] || releases[0] || null,
+      newest: releases[0] || null,
+      withAssets
+    };
+  }
+
+  /* ---------- Отрисовка ---------- */
+
+  function renderAssets(release, mirrored = new Set()) {
+    if (!release) return;
+    const assets = release.assets || [];
     const exe = pickAsset(assets, [/Setup.*\.exe$/i, /\.exe$/i]);
     const appImage = pickAsset(assets, [/\.AppImage$/i]);
     const tar = pickAsset(assets, [/portable.*\.tar\.gz$/i, /\.tar\.gz$/i]);
     const dmg = pickAsset(assets, [/\.dmg$/i]);
     const zip = pickAsset(assets, [/mac.*\.zip$/i, /\.zip$/i]);
 
-    setLink('[data-dl="windows"]', exe);
-    setLink('[data-dl="linux-appimage"]', appImage || tar);
-    setLink('[data-dl="linux-tar"]', tar || appImage);
-    setLink('[data-dl="macos"]', dmg || zip);
+    setLink('[data-dl="windows"]', exe, mirrored);
+    setLink('[data-dl="linux-appimage"]', appImage || tar, mirrored);
+    setLink('[data-dl="linux-tar"]', tar || appImage, mirrored);
+    setLink('[data-dl="macos"]', dmg || zip, mirrored);
     setMeta('[data-meta="windows"]', exe, 'Установщик: мастер установки и ярлык');
     setMeta('[data-meta="linux"]', appImage || tar, 'Сделайте файл исполняемым: chmod +x');
     setMeta('[data-meta="macos"]', dmg || zip, 'Первый запуск: правый клик → «Открыть»');
 
-    const date = release.published_at ? new Date(release.published_at) : null;
-    const dateLabel = date ? date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-    $('#release-info').textContent = `Последний релиз: ${release.tag_name || release.name}${dateLabel ? ' от ' + dateLabel : ''}`;
-
-    $('#version-label').textContent = `Версия ${release.tag_name || release.name}${dateLabel ? ' · ' + dateLabel : ''}`;
-    $('#download-sub').textContent = `Файлы берутся из официального релиза ${release.tag_name || ''} на GitHub.`;
-
-    // Прямые ссылки на скачивание для выбранной системы.
-    const map = { windows: exe, linux: appImage || tar, macos: dmg || zip };
-    const direct = map[os];
+    const direct = { windows: exe, linux: appImage || tar, macos: dmg || zip }[os];
     if (direct) {
-      $('#main-download').href = direct.browser_download_url;
-      $('#cta-download').href = direct.browser_download_url;
+      const href = assetHref(direct, mirrored);
+      $('#main-download').href = href;
+      $('#cta-download').href = href;
+      $('#main-download').title = `${direct.name} · ${sizeLabel(direct.size)}`.trim();
     }
+  }
+
+  function renderReleaseList(releases) {
+    const list = $('#release-list');
+    if (!list) return;
+    const visible = releases.slice(0, 6);
+    if (!visible.length) {
+      list.innerHTML = '<p class="muted">Релизов пока нет — загляните на GitHub.</p>';
+      return;
+    }
+    list.innerHTML = visible.map((release) => {
+      const downloads = (release.assets || []).reduce((sum, asset) => sum + (asset.download_count || 0), 0);
+      const files = (release.assets || []).length;
+      const notes = String(release.body || '').trim();
+      const shortNotes = notes.length > 180 ? `${notes.slice(0, 180).trimEnd()}…` : notes;
+      return `
+        <article class="release">
+          <div class="release-head">
+            <div>
+              <h3>${escapeHtml(release.tag_name || release.name || 'релиз')}
+                ${release.prerelease ? '<span class="badge-pre">pre-release</span>' : ''}
+              </h3>
+              <p class="release-date">${escapeHtml(formatDate(release.published_at))}</p>
+            </div>
+            <div class="release-stats">
+              ${files ? `<span>${files} ${plural(files, 'файл', 'файла', 'файлов')}</span>` : '<span class="muted">без файлов</span>'}
+              ${downloads ? `<span>${downloads} ${plural(downloads, 'скачивание', 'скачивания', 'скачиваний')}</span>` : ''}
+            </div>
+          </div>
+          ${shortNotes ? `<p class="release-notes">${escapeHtml(shortNotes)}</p>` : ''}
+          <a class="release-link" href="${escapeHtml(release.html_url || GITHUB + '/releases')}" target="_blank" rel="noopener">Страница релиза на GitHub ↗</a>
+        </article>
+      `;
+    }).join('');
+  }
+
+  function renderRepoStats(repo) {
+    const box = $('#repo-stats');
+    if (!box) return;
+    const totalDownloads = Number(box.dataset.downloads || 0);
+    const items = [
+      { value: repo.stargazers_count || 0, label: plural(repo.stargazers_count || 0, 'звезда', 'звезды', 'звёзд'), ico: '★' },
+      { value: repo.forks_count || 0, label: plural(repo.forks_count || 0, 'форк', 'форка', 'форков'), ico: '⑂' },
+      { value: totalDownloads, label: plural(totalDownloads, 'скачивание', 'скачивания', 'скачиваний'), ico: '↓' },
+      { value: (repo.open_issues_count || 0), label: plural(repo.open_issues_count || 0, 'обсуждение', 'обсуждения', 'обсуждений'), ico: '◌' }
+    ];
+    box.innerHTML = items.map((item) => `
+      <div class="repo-stat">
+        <span class="repo-stat-ico">${item.ico}</span>
+        <b>${item.value}</b>
+        <small>${escapeHtml(item.label)}</small>
+      </div>
+    `).join('');
+    const updated = $('#repo-updated');
+    if (updated && repo.pushed_at) {
+      updated.textContent = `Обновлено ${formatDate(repo.pushed_at)} · ${repo.language || 'JavaScript'} · ${repo.license && repo.license.spdx_id ? repo.license.spdx_id : 'лицензия в репозитории'}`;
+    }
+  }
+
+  function escapeHtml(value) {
+    return String(value === undefined || value === null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  async function renderRelease(releases) {
+    const { best, newest, withAssets } = pickRelease(releases);
+    if (!best) return;
+
+    const mirrored = await probeMirror(best.assets || []);
+    renderAssets(best, mirrored);
+
+    const totalDownloads = releases.reduce(
+      (sum, release) => sum + (release.assets || []).reduce((inner, asset) => inner + (asset.download_count || 0), 0),
+      0
+    );
+    const stats = $('#repo-stats');
+    if (stats) stats.dataset.downloads = String(totalDownloads);
+
+    const bestDate = formatDate(best.published_at);
+    $('#release-info').textContent = `Сборка ${best.tag_name}${bestDate ? ' от ' + bestDate : ''} · всего ${totalDownloads} ${plural(totalDownloads, 'скачивание', 'скачивания', 'скачиваний')}`;
+    $('#download-sub').textContent = mirrored.size
+      ? `Файлы релиза ${best.tag_name} раздаются прямо с этого сайта (зеркало GitHub Releases), оригиналы — на GitHub.`
+      : `Файлы берутся из релиза ${best.tag_name} на GitHub.`;
+
+    let pill = `Версия ${best.tag_name}${bestDate ? ' · ' + bestDate : ''}`;
+    if (newest && newest.tag_name !== best.tag_name && !withAssets.some((r) => r.tag_name === newest.tag_name)) {
+      pill = `Сборка ${best.tag_name} · ${bestDate}`;
+      const note = $('#release-note');
+      if (note) {
+        note.hidden = false;
+        note.textContent = `Свежий тег ${newest.tag_name} пока без файлов — кнопки ведут на последнюю сборку с установщиком.`;
+      }
+    }
+    $('#version-label').textContent = pill;
+
+    renderReleaseList(releases);
   }
 
   function renderStale(reason) {
     const pill = $('#version-pill');
-    pill.classList.add('stale');
-    $('#version-label').textContent = 'Смотреть последнюю версию на GitHub';
-    $('#release-info').textContent = 'Не удалось получить данные о релизе — ссылки ведут на страницу всех релизов.';
-    $('#download-sub').textContent = 'Ссылки ведут на официальную страницу релизов на GitHub.';
-    console.warn('[site] релиз не загружен:', reason);
+    if (pill) pill.classList.add('stale');
+    const version = $('#version-label');
+    if (version) version.textContent = 'Смотреть последнюю версию на GitHub';
+    const info = $('#release-info');
+    if (info) info.textContent = 'Не удалось получить данные о релизах — все ссылки ведут на страницу релизов на GitHub.';
+    const sub = $('#download-sub');
+    if (sub) sub.textContent = 'Ссылки ведут на официальную страницу релизов на GitHub.';
+    const list = $('#release-list');
+    if (list) {
+      list.innerHTML = `<p class="muted">История релизов недоступна без сети. <a href="${GITHUB}/releases" target="_blank" rel="noopener">Открыть на GitHub ↗</a></p>`;
+    }
+    const stats = $('#repo-stats');
+    if (stats) stats.innerHTML = `<p class="muted small">Статистика репозитория недоступна. <a href="${GITHUB}" target="_blank" rel="noopener">Открыть GitHub ↗</a></p>`;
+    const note = $('#release-note');
+    if (note) note.hidden = true;
+    console.warn('[site] GitHub API недоступен:', reason);
   }
 
-  async function loadRelease() {
+  /* ---------- Загрузка данных ---------- */
+
+  // Кеш в localStorage: экономит лимит GitHub API (60 запросов/час на IP)
+  // и позволяет показать последние известные данные без сети.
+  const CACHE_PREFIX = 'matronix:gh:';
+  const CACHE_TTL = 15 * 60 * 1000;
+
+  function readCache(url, { ignoreTtl = false } = {}) {
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 6000);
-      const res = await fetch(API_URL, {
-        headers: { Accept: 'application/vnd.github+json' },
-        signal: controller.signal
-      });
-      clearTimeout(timer);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const release = await res.json();
-      if (!release || !release.tag_name) throw new Error('пустой ответ');
-      renderRelease(release);
-    } catch (err) {
-      renderStale(err.message);
+      const raw = window.localStorage.getItem(CACHE_PREFIX + url);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !('value' in parsed)) return null;
+      if (!ignoreTtl && Date.now() - parsed.time > CACHE_TTL) return null;
+      return parsed.value;
+    } catch {
+      return null;
     }
   }
 
-  /* ---------- Мелочи интерфейса ---------- */
+  function writeCache(url, value) {
+    try {
+      window.localStorage.setItem(CACHE_PREFIX + url, JSON.stringify({ time: Date.now(), value }));
+    } catch {
+      /* приватный режим или переполнение — не критично */
+    }
+  }
+
+  async function getJson(url) {
+    const cached = readCache(url);
+    if (cached) return cached;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7000);
+    try {
+      const res = await fetch(url, {
+        headers: { Accept: 'application/vnd.github+json' },
+        signal: controller.signal
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      writeCache(url, data);
+      return data;
+    } catch (err) {
+      const stale = readCache(url, { ignoreTtl: true });
+      if (stale) {
+        console.info('[site] GitHub API недоступен, показываю кеш:', err.message);
+        return stale;
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function loadGitHub() {
+    const results = await Promise.allSettled([
+      getJson(`${API}/releases?per_page=10`),
+      getJson(API)
+    ]);
+
+    const [releasesResult, repoResult] = results;
+
+    if (releasesResult.status === 'fulfilled' && Array.isArray(releasesResult.value) && releasesResult.value.length) {
+      try {
+        await renderRelease(releasesResult.value);
+      } catch (err) {
+        renderStale(err.message);
+      }
+    } else {
+      renderStale(releasesResult.status === 'rejected' ? releasesResult.reason.message : 'релизов нет');
+    }
+
+    if (repoResult.status === 'fulfilled' && repoResult.value) {
+      // Скачивания приходят из релизов — считаем их до отрисовки статистики.
+      const releases = releasesResult.status === 'fulfilled' && Array.isArray(releasesResult.value) ? releasesResult.value : [];
+      const total = releases.reduce(
+        (sum, release) => sum + (release.assets || []).reduce((inner, asset) => inner + (asset.download_count || 0), 0),
+        0
+      );
+      const stats = $('#repo-stats');
+      if (stats) stats.dataset.downloads = String(total);
+      renderRepoStats(repoResult.value);
+    }
+  }
+
+  /* ---------- Мелочи ---------- */
 
   function setupNav() {
     const nav = $('#nav');
+    if (!nav) return;
     const onScroll = () => nav.classList.toggle('scrolled', window.scrollY > 10);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-
-    // Верхняя кнопка «Скачать» тоже ведёт на файл нужной ОС.
-    $('#nav-download').dataset.os = os;
-  }
-
-  function setupTracking() {
-    // Никаких внешних аналитик: только локальные события для отладки.
-    document.addEventListener('click', (event) => {
-      const link = event.target.closest('a[data-dl], #main-download, #cta-download, .window-play');
-      if (!link) return;
-      const name = link.getAttribute('data-dl') || link.id || 'demo';
-      console.info('[site] клик по загрузке:', name, link.href);
-    });
+    const navDownload = $('#nav-download');
+    if (navDownload) navDownload.dataset.os = os;
   }
 
   function setupYear() {
@@ -185,15 +400,6 @@
 
   applyOS();
   setupNav();
-  setupTracking();
   setupYear();
-  loadRelease();
-
-  // Открытие демо на весь экран в новой вкладке без блокировщиков.
-  $$('.window-play, .demo-open').forEach((link) => {
-    link.addEventListener('click', (event) => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey) return;
-      // Обычная навигация по href="#demo" оставлена как фолбэк.
-    });
-  });
+  loadGitHub();
 })();

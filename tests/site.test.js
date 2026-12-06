@@ -42,6 +42,13 @@ test('hero-скриншот существует и является корре�
   assert.match(html, /assets\/hero-screenshot\.svg/);
 });
 
+test('CSP сайта разрешает GitHub API и локальные HEAD-запросы зеркала', () => {
+  assert.ok(html.includes("connect-src https://api.github.com"), 'connect-src должен разрешать GitHub API');
+  assert.ok(html.includes('data-mirror="off"'), 'зеркало по умолчанию выключено (для локальной разработки)');
+  assert.match(siteJs, /localStorage/, 'есть кеш ответов GitHub API');
+  assert.match(siteJs, /probeMirror/);
+});
+
 test('в странице нет inline-скриптов, стилей и обработчиков', () => {
   assert.equal(html.match(/<script(?![^>]*\bsrc=)[^>]*>/g), null, 'inline <script> запрещены CSP');
   assert.equal(html.match(/\son\w+=/g), null, 'inline-обработчики событий не используются');
@@ -97,6 +104,8 @@ test('в README описан сайт и npm-скрипты', () => {
   const pages = fs.readFileSync(path.join(root, '.github/workflows/pages.yml'), 'utf8');
   assert.match(pages, /actions\/deploy-pages/);
   assert.match(pages, /enablement: true/);
+  assert.match(pages, /gh release download/, 'файлы релиза зеркалируются на сайт');
+  assert.ok(pages.includes('data-mirror="on"'), 'зеркало включается только при наличии файлов');
   assert.match(pages, /cp src\/index\.html/);
   assert.match(pages, /electron\/core\/mock\.js/);
   assert.ok(pages.includes('sed -i'), 'Pages-копия переписывает относительные пути');
