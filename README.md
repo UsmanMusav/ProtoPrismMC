@@ -42,8 +42,9 @@ npm run preview    # сайт: http://localhost:4173/   демо лаунчер�
   ссылки на последний релиз через GitHub API (с откатом на страницу релизов), живое демо интерфейса,
   инструкция из исходников и FAQ. Сборка не нужна: обычный HTML/CSS/JS, CSP без inline-скриптов.
 - **`/app/`** — тот же интерфейс лаунчера на демо-бэкенде (`electron/core/mock.js`).
-- Публикация: workflow **Deploy site (GitHub Pages)** собирает `site/` + демо и выкладывает на Pages
-  (включите Pages → Source: GitHub Actions).
+- Публикация: workflow **Deploy site (GitHub Pages)** собирает `site/` + демо и выкладывает на Pages.
+  Один раз включите **Settings → Pages → Source: GitHub Actions**, после merge в `main` сайт появится по адресу
+  `https://<ваш-логин>.github.io/ProtoPrismMC/`, а демо — `.../ProtoPrismMC/app/`.
 
 Скриншот для сайта генерируется из SVG без браузера: `node scripts/make-hero.js`
 (`site/assets/hero-screenshot.svg`).

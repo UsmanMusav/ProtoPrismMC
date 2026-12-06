@@ -96,6 +96,7 @@ test('в README описан сайт и npm-скрипты', () => {
   assert.ok(fs.existsSync(path.join(root, '.github/workflows/pages.yml')));
   const pages = fs.readFileSync(path.join(root, '.github/workflows/pages.yml'), 'utf8');
   assert.match(pages, /actions\/deploy-pages/);
+  assert.match(pages, /enablement: true/);
   assert.match(pages, /cp src\/index\.html/);
   assert.match(pages, /electron\/core\/mock\.js/);
   assert.ok(pages.includes('sed -i'), 'Pages-копия переписывает относительные пути');

@@ -47,6 +47,10 @@ jobs:
           echo "Размер сайта:" && du -sh _site
 
       - uses: actions/configure-pages@v5
+        with:
+          # Если Pages ещё не включён, action попробует включить его сам
+          # (нужны права администратора репозитория).
+          enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
