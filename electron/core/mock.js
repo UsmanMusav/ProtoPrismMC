@@ -148,7 +148,8 @@ function createMock() {
       duplicate: (id) => ok(instances[0]),
       openFolder: () => ok({ path: '~/ProtoPrismMC/instances/demo/minecraft' }),
       installLoader: async (id) => {
-        await delay(null, 600);
+        // Задержка ~2.5 с: в демо видно таймер и статус установки.
+        await delay(null, 2500);
         return ok({ id, loader: 'fabric' });
       }
     },

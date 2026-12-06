@@ -12,7 +12,7 @@ const zlib = require('zlib');
 const { pipeline } = require('stream/promises');
 const AdmZip = require('adm-zip');
 
-const { readJson, writeJson, fileExists, download, downloadVerified, runPool } = require('./util');
+const { readJson, writeJson, fileExists, download, downloadVerified, runPool, fetchWithTimeout, fetchFirst } = require('./util');
 const { rulesAllow, osName } = require('./rules');
 
 function libraryPath(lib) {
@@ -92,7 +92,7 @@ function mavenKey(name) {
 }
 
 class Downloads {
-  constructor({ cacheDir, assetsDir, librariesDir, platform = process.platform, fetchImpl = fetch, concurrency = 8, resourcesBase = 'https://resources.download.minecraft.net' }) {
+  constructor({ cacheDir, assetsDir, librariesDir, platform = process.platform, fetchImpl = fetch, concurrency = 8, timeout = 20000, resourcesBase = 'https://resources.download.minecraft.net' }) {
     this.resourcesBase = resourcesBase.replace(/\/+$/, '');
     this.cacheDir = cacheDir;
     this.assetsDir = assetsDir;
@@ -100,6 +100,7 @@ class Downloads {
     this.platform = platform;
     this.fetchImpl = fetchImpl;
     this.concurrency = concurrency;
+    this.timeout = timeout;
   }
 
   clientJarPath(versionId) {
@@ -351,15 +352,10 @@ class Downloads {
 
     let data = null;
     let lastError = null;
-    for (const url of MANIFEST_URLS) {
-      try {
-        const res = await this.fetchImpl(url, { headers: { 'User-Agent': 'ProtoPrismMC/2.0' } });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        data = await res.json();
-        break;
-      } catch (err) {
-        lastError = err;
-      }
+    try {
+      data = await fetchFirst(MANIFEST_URLS, { fetchImpl: this.fetchImpl, timeout: this.timeout });
+    } catch (err) {
+      lastError = err;
     }
     if (!data) {
       throw new Error(`Не удалось получить список Java: ${lastError ? lastError.message : 'нет сети'}. Укажите путь к Java в настройках.`);
@@ -389,11 +385,10 @@ class Downloads {
     if (await fileExists(exePath)) return exePath;
 
     onProgress({ phase: 'java', done: 0, total: 1, message: `Java ${preferred.version}` });
-    const manifestRes = await this.fetchImpl(preferred.entry.manifest.url, {
-      headers: { 'User-Agent': 'ProtoPrismMC/2.0' }
+    const runtime = await fetchWithTimeout(preferred.entry.manifest.url, {
+      fetchImpl: this.fetchImpl,
+      timeout: this.timeout
     });
-    if (!manifestRes.ok) throw new Error(`HTTP ${manifestRes.status} при загрузке Java-манифеста`);
-    const runtime = await manifestRes.json();
     const files = runtime.files || {};
     const entries = Object.entries(files).filter(([, f]) => f.type === 'file');
     let done = 0;

@@ -20,6 +20,126 @@ class HttpError extends Error {
   }
 }
 
+/**
+ * Запрос с жёстким таймаутом. Без него заблокированный или «полуживой» хост
+ * подвешивает весь лаунчер: промис не завершается никогда.
+ */
+async function fetchWithTimeout(url, opts = {}) {
+  const {
+    timeout = 20000,
+    headers = {},
+    fetchImpl = fetch,
+    signal = null,
+    method = 'GET',
+    body,
+    as = 'json'
+  } = opts;
+
+  const controller = new AbortController();
+  const host = (() => {
+    try {
+      return new URL(url).host;
+    } catch {
+      return url;
+    }
+  })();
+
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeout);
+  const abortOuter = () => controller.abort();
+  if (signal) signal.addEventListener('abort', abortOuter, { once: true });
+
+  try {
+    const res = await fetchImpl(url, {
+      method,
+      body,
+      headers: { 'User-Agent': USER_AGENT, ...headers },
+      signal: controller.signal,
+      redirect: 'follow'
+    });
+    if (!res.ok) {
+      let detail = '';
+      try {
+        detail = await res.text();
+      } catch {
+        /* тело недоступно */
+      }
+      throw new HttpError(
+        `Сервер ${host} вернул HTTP ${res.status}${detail ? `: ${String(detail).slice(0, 120)}` : ''}`,
+        res.status,
+        url
+      );
+    }
+    if (as === 'text') return res.text();
+    if (as === 'none') return null;
+    return res.json();
+  } catch (err) {
+    if (timedOut) {
+      throw new Error(
+        `Сервер ${host} не ответил за ${Math.round(timeout / 1000)} с. ` +
+          'Возможно, доступ к нему заблокирован — включите VPN или смените DNS и повторите.'
+      );
+    }
+    if (err && err.name === 'AbortError') throw new Error('Запрос отменён');
+    if (err instanceof HttpError) throw err;
+    throw new Error(`Не удалось соединиться с ${host}: ${err.message}`);
+  } finally {
+    clearTimeout(timer);
+    if (signal) signal.removeEventListener('abort', abortOuter);
+  }
+}
+
+/**
+ * Несколько адресов (зеркал) на выбор. Побеждает первый успешно ответивший.
+ * @param {string[]} urls
+ * @param {object} [opts] те же опции, что у fetchWithTimeout, плюс `parallel`
+ */
+async function fetchFirst(urls, opts = {}) {
+  const list = (urls || []).filter(Boolean);
+  if (!list.length) throw new Error('Нет доступных адресов');
+  const { parallel = true, ...rest } = opts;
+
+  if (parallel && list.length > 1) {
+    const controllers = list.map(() => new AbortController());
+    const errors = [];
+    const attempts = list.map((url, index) =>
+      fetchWithTimeout(url, { ...rest, signal: controllers[index].signal }).then(
+        (value) => {
+          // Гасим остальные запросы — незачем держать соединения.
+          controllers.forEach((c, i) => i !== index && c.abort());
+          return value;
+        },
+        (err) => {
+          errors.push(err.message);
+          throw err;
+        }
+      )
+    );
+    try {
+      // Promise.any: первый успех; при полном провале — AggregateError.
+      return await Promise.any(attempts);
+    } catch {
+      controllers.forEach((c) => c.abort());
+      const first = errors[0] || 'Нет доступных адресов';
+      throw new Error(errors.length > 1 ? `${first} (проверено адресов: ${errors.length})` : first);
+    }
+  }
+
+  const errors = [];
+  for (const url of list) {
+    try {
+      return await fetchWithTimeout(url, rest);
+    } catch (err) {
+      errors.push(err.message);
+    }
+  }
+  const first = errors[0] || 'Нет доступных адресов';
+  throw new Error(errors.length > 1 ? `${first} (проверено адресов: ${errors.length})` : first);
+}
+
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -237,6 +357,8 @@ async function runPool(items, limit, worker, onProgress) {
 module.exports = {
   USER_AGENT,
   HttpError,
+  fetchWithTimeout,
+  fetchFirst,
   sleep,
   readJson,
   writeJson,

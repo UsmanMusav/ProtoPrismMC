@@ -94,6 +94,48 @@ function check(name, condition, extra = '') {
   await sleep(400);
   check('настройки сохранены', $('#toast').textContent.includes('сохранены'), $('#toast').textContent);
 
+  // Создание сборки: статус, таймер, успех
+  {
+    window.document.querySelector('[data-page="home"]').click();
+    await sleep(100);
+    $('#btn-new-instance').click();
+    await sleep(100);
+    check('модалка создания открыта', $('#modal-create').hidden === false);
+    check('статус создания скрыт до старта', $('#create-status').hidden === true);
+    $('#create-name').value = 'Тестовая сборка';
+    $('#create-loader').value = 'fabric';
+    $('#btn-create-ok').click();
+    await sleep(400);
+    check('статус создания появился', $('#create-status').hidden === false, $('#create-status-text').textContent);
+    await sleep(1200);
+    check('таймер тикает', /[1-9]\d* с/.test($('#create-timer').textContent), $('#create-timer').textContent);
+    await sleep(2200);
+    check('сборка создана без зависания', $('#modal-create').hidden === true, `модалка hidden=${$('#modal-create').hidden}`);
+    check('уведомление об успехе', /готова/.test($('#toast').textContent), $('#toast').textContent);
+  }
+
+  // Ошибка установки загрузчика: понятное сообщение и кнопка «Повторить»
+  {
+    const original = window.protoprism.instances.installLoader;
+    window.protoprism.instances.installLoader = async () => ({
+      ok: false,
+      error: 'Сервер meta.fabricmc.net не ответил за 20 с. Возможно, доступ к нему заблокирован — включите VPN или смените DNS и повторите.'
+    });
+    $('#btn-new-instance').click();
+    await sleep(150);
+    $('#create-name').value = 'Сломанная сборка';
+    $('#create-loader').value = 'fabric';
+    $('#btn-create-ok').click();
+    await sleep(600);
+    check('ошибка сети показана в статусе', $('#create-status').classList.contains('error'));
+    check('подсказка про VPN', /VPN|сеть/i.test($('#create-status-hint').textContent), $('#create-status-hint').textContent);
+    check('кнопка стала «Повторить»', $('#btn-create-ok').textContent.includes('Повторить'), $('#btn-create-ok').textContent);
+    check('текст ошибки с таймаутом', /не ответил за 20 с/.test($('#create-error').textContent), $('#create-error').textContent.slice(0, 60));
+    window.protoprism.instances.installLoader = original;
+    $('#btn-create-cancel').click();
+    await sleep(100);
+  }
+
   // Запуск (демо)
   window.document.querySelector('[data-page="home"]').click();
   await sleep(100);

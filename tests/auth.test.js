@@ -30,6 +30,8 @@ function mockFetch(routes, log = []) {
   };
 }
 
+// fetchWithTimeout читает тело через text()/json() у ответа — мок это поддерживает.
+
 test('офлайн-UUID стабилен и совпадает с форматом Java UUID.nameUUIDFromBytes', () => {
   const uuid = offlineUuid('Notch');
   // Известное значение из Java: UUID.nameUUIDFromBytes("OfflinePlayer:Notch")

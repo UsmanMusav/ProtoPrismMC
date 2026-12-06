@@ -292,6 +292,14 @@
       <label class="field-label">Версия загрузчика (необязательно)</label>
       <select class="select" id="create-loader-version"><option value="">Автоматически</option></select>
       <div class="form-error" id="create-error"></div>
+      <div class="create-status" id="create-status" hidden>
+        <div class="spinner" aria-hidden="true"></div>
+        <div class="create-status-text">
+          <span id="create-status-text">Создаю сборку…</span>
+          <small id="create-status-hint">Это может занять до минуты</small>
+        </div>
+        <span class="create-timer" id="create-timer">0 с</span>
+      </div>
       <div class="modal-actions">
         <button class="btn ghost" id="btn-create-cancel">Отмена</button>
         <button class="btn primary" id="btn-create-ok">Создать и установить</button>

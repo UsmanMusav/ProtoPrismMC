@@ -439,6 +439,7 @@ async function openCreateModal() {
   if (latest) $('#create-version').value = latest.id;
   $('#create-loader').value = 'vanilla';
   $('#create-loader-version').innerHTML = '<option value="">Автоматически</option>';
+  resetCreateUi();
   $('#modal-create').hidden = false;
   $('#create-name').focus();
 }
@@ -449,7 +450,17 @@ function closeCreateModal() {
 
 $('#btn-new-instance').addEventListener('click', openCreateModal);
 $('#btn-new-instance-2').addEventListener('click', openCreateModal);
-$('#btn-create-cancel').addEventListener('click', closeCreateModal);
+$('#btn-create-cancel').addEventListener('click', () => {
+  if (createState.busy) {
+    createState.cancelled = true;
+    stopCreateTimer();
+    createStatus('Отмена…', 'Дожидаемся ответа сервера — сборка останется в списке', 'warn');
+    $('#btn-create-cancel').textContent = 'Закрыть';
+    return;
+  }
+  resetCreateUi();
+  closeCreateModal();
+});
 $('#modal-create').addEventListener('click', (e) => {
   if (e.target.id === 'modal-create') closeCreateModal();
 });
@@ -481,12 +492,65 @@ async function refreshLoaderVersions() {
   }
 }
 
+/* Прогресс создания сборки: таймер, предупреждения, отмена. */
+const createState = {
+  busy: false,
+  startedAt: 0,
+  timer: null,
+  label: '',
+  hints: [],
+  cancelled: false
+};
+
+function createStatus(label, hint, kind = '') {
+  const box = $('#create-status');
+  if (!box) return;
+  box.hidden = false;
+  box.classList.toggle('warn', kind === 'warn');
+  box.classList.toggle('error', kind === 'error');
+  if (label) $('#create-status-text').textContent = label;
+  if (hint !== undefined) $('#create-status-hint').textContent = hint;
+}
+
+function stopCreateTimer() {
+  if (createState.timer) {
+    clearInterval(createState.timer);
+    createState.timer = null;
+  }
+}
+
+function startCreateTimer() {
+  createState.startedAt = Date.now();
+  stopCreateTimer();
+  const tick = () => {
+    const seconds = Math.floor((Date.now() - createState.startedAt) / 1000);
+    $('#create-timer').textContent = `${seconds} с`;
+    if (seconds === 20) {
+      createStatus(null, 'Долго нет ответа от сервера загрузчиков. Если так и останется — включите VPN: Fabric/Forge могут быть недоступны из вашей сети.', 'warn');
+    }
+  };
+  tick();
+  createState.timer = setInterval(tick, 1000);
+}
+
+function resetCreateUi() {
+  createState.busy = false;
+  stopCreateTimer();
+  $('#create-status').hidden = true;
+  $('#create-status').classList.remove('warn', 'error');
+  $('#btn-create-ok').disabled = false;
+  $('#btn-create-ok').textContent = 'Создать и установить';
+  $('#btn-create-cancel').textContent = 'Отмена';
+  $('#create-error').textContent = '';
+}
+
 $('#btn-create-ok').addEventListener('click', async () => {
   const name = $('#create-name').value.trim();
   const version = $('#create-version').value;
   const loader = $('#create-loader').value;
   const loaderVersion = $('#create-loader-version').value;
   const errorEl = $('#create-error');
+
   if (!name) {
     errorEl.textContent = 'Введите название сборки';
     return;
@@ -496,31 +560,77 @@ $('#btn-create-ok').addEventListener('click', async () => {
     return;
   }
 
-  const button = $('#btn-create-ok');
-  button.disabled = true;
-  errorEl.textContent = 'Создаю сборку...';
+  createState.busy = true;
+  createState.cancelled = false;
+  errorEl.textContent = '';
+  $('#btn-create-ok').disabled = true;
+  $('#btn-create-ok').textContent = 'Создаю…';
+  $('#btn-create-cancel').textContent = 'Отменить';
+  createStatus('Создаю сборку…', 'Папки игры и модов');
+  startCreateTimer();
+
+  let instance = null;
   try {
-    const instance = await call(api.instances.create({ name, version, loader, loaderVersion }));
-    if (loader !== 'vanilla') {
-      errorEl.textContent = `Устанавливаю ${loaderLabel(loader)}...`;
-      await call(api.instances.installLoader(instance.id));
+    instance = await call(api.instances.create({ name, version, loader, loaderVersion }), 'Не удалось создать сборку');
+
+    if (createState.cancelled) {
+      // Пользователь отменил на этапе загрузчика — сборка уже создана, это нормально.
+      await loadInstances();
+      state.activeInstanceId = instance.id;
+      return;
     }
-    closeCreateModal();
+
+    if (loader !== 'vanilla') {
+      const label = loaderLabel(loader);
+      $('#btn-create-ok').textContent = `Устанавливаю ${label}…`;
+      createStatus(`Устанавливаю ${label}…`, `Скачиваю профиль ${label} для Minecraft ${version}`);
+      await call(api.instances.installLoader(instance.id), `Не удалось установить ${label}`);
+    }
+
     state.activeInstanceId = instance.id;
     await loadInstances();
-    toast('Сборка создана', 'success');
+    resetCreateUi();
+    closeCreateModal();
+    toast(`Сборка «${name}» готова`, 'success');
     showPage('home');
   } catch (err) {
-    errorEl.textContent = err.message;
-  } finally {
-    button.disabled = false;
+    stopCreateTimer();
+    const message = err.message || 'Неизвестная ошибка';
+    const looksLikeNetwork = /не ответил|соединиться|недоступ|HTTP|сеть|таймаут|abort|VPN/i.test(message);
+    createStatus(
+      'Не удалось завершить',
+      looksLikeNetwork
+        ? 'Похоже на проблему с сетью. Попробуйте VPN/DNS или повторите позже.'
+        : 'Подробности ниже',
+      'error'
+    );
+    errorEl.textContent = message;
+    $('#btn-create-ok').textContent = 'Повторить';
+    if (createState.cancelled) {
+      errorEl.textContent = 'Отменено.';
+    }
+    logLine(`[сборка] ${message}`, 'err');
+    $('#btn-create-ok').disabled = false;
+    $('#btn-create-cancel').textContent = 'Закрыть';
+    createState.busy = false;
+    // Если сборка уже создана, но загрузчик не встал — перечитываем список.
+    await loadInstances();
+    return;
   }
+
+  createState.busy = false;
 });
 
 $('#btn-quick-create').addEventListener('click', async () => {
   const version = $('#quick-version').value;
   const loader = $('#quick-loader').value;
   const name = `${loaderLabel(loader)} ${version}`;
+  const button = $('#btn-quick-create');
+  const label = loaderLabel(loader);
+
+  // Быстрое создание тоже не «молчит»: кнопка показывает этап и блокируется.
+  button.disabled = true;
+  button.textContent = loader === 'vanilla' ? 'Создаю…' : `Устанавливаю ${label}…`;
   try {
     const instance = await call(api.instances.create({ name, version, loader }));
     if (loader !== 'vanilla') await call(api.instances.installLoader(instance.id));
@@ -528,7 +638,10 @@ $('#btn-quick-create').addEventListener('click', async () => {
     await loadInstances();
     toast('Готова сборка ' + name, 'success');
   } catch (err) {
-    toast(err.message, 'error');
+    toast(err.message || 'Не удалось создать сборку', 'error');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Создать сборку';
   }
 });
 
@@ -823,6 +936,7 @@ api.on('progress', (data) => {
     java: 'Java',
     loader: 'Загрузчик',
     mod: 'Мод',
+    'loader-done': 'Загрузчик установлен',
     prepare: 'Подготовка',
     'forge-libraries': 'Библиотеки Forge',
     'forge-processors': 'Обработка Forge',
@@ -831,6 +945,15 @@ api.on('progress', (data) => {
     'forge-warning': 'Forge',
     done: 'Готово'
   };
+
+  if (createState.busy) {
+    if (data.phase === 'loader') {
+      const label = loaderLabel(data.loader || ($('#create-loader') || {}).value || 'fabric');
+      createStatus(`Устанавливаю ${label}…`, 'Получаю список версий загрузчика');
+    } else if (data.phase === 'loader-done') {
+      createStatus('Загрузчик установлен', 'Завершаю создание сборки');
+    }
+  }
 
   if (data.phase === 'forge-warning' && data.message) {
     logLine(`[forge] ${data.message}`);

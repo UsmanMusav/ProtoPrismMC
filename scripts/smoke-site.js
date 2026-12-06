@@ -232,7 +232,7 @@ function check(name, ok, extra = '') {
     const doc = window.document;
     check('есть 3 карточки загрузки', doc.querySelectorAll('.dl-card').length === 3);
     check('есть демо-iframe', doc.querySelector('iframe[title*="Демо"]') !== null);
-    check('есть 7 вопросов', doc.querySelectorAll('details.faq').length === 7);
+    check('есть 8 вопросов', doc.querySelectorAll('details.faq').length === 8);
     check('есть секция GitHub', doc.querySelector('#github') !== null);
     check('есть инструкция из исходников', /npm run dist:win/.test(doc.body.textContent));
     check('CSP без inline-скриптов', doc.querySelectorAll('script:not([src])').length === 0);

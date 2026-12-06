@@ -10,12 +10,17 @@ const fsp = fs.promises;
 const path = require('path');
 const AdmZip = require('adm-zip');
 
-const { writeJson, fileExists, download, runPool } = require('./util');
+const { writeJson, fileExists, download, runPool, fetchWithTimeout, fetchFirst } = require('./util');
 const { safeJoin } = require('./downloads');
 
 const ENDPOINTS = {
   fabric: {
+    // официальный и зеркала на случай блокировок
     meta: 'https://meta.fabricmc.net/v2',
+    metaMirrors: [
+      'https://meta.fabricmc.net/v2',
+      'https://meta2.fabricmc.net/v2'
+    ],
     maven: 'https://maven.fabricmc.net/',
     installer: 'https://maven.fabricmc.net/net/fabricmc/fabric-installer/{version}/fabric-installer-{version}.jar'
   },
@@ -40,14 +45,30 @@ class InstallError extends Error {
   }
 }
 
-async function getJson(fetchImpl, url, headers = {}) {
-  const res = await fetchImpl(url, { headers: { 'User-Agent': 'ProtoPrismMC/2.0', ...headers } });
-  if (!res.ok) throw new InstallError(`HTTP ${res.status} для ${url}`);
-  return res.json();
+async function getJson(fetchImpl, url, headers = {}, timeout = 20000) {
+  try {
+    return await fetchWithTimeout(url, { fetchImpl, headers, timeout });
+  } catch (err) {
+    throw new InstallError(err.message, err);
+  }
+}
+
+/** Пробуем основной адрес и зеркала по очереди, пока кто-то не ответит. */
+async function getJsonAny(fetchImpl, urls, headers = {}, timeout = 20000) {
+  try {
+    // Зеркала опрашиваются параллельно — общее ожидание равно одному таймауту.
+    return await fetchFirst(urls, { fetchImpl, headers, timeout });
+  } catch (err) {
+    throw new InstallError(
+      `Сервер загрузчиков недоступен. Проверьте интернет/VPN.\n${err.message}`,
+      err
+    );
+  }
 }
 
 class Loaders {
-  constructor({ cacheDir, librariesDir, fetchImpl = fetch, downloadImpl = download }) {
+  constructor({ cacheDir, librariesDir, fetchImpl = fetch, downloadImpl = download, timeout = 20000 }) {
+    this.timeout = timeout;
     this.cacheDir = cacheDir;
     this.librariesDir = librariesDir;
     this.fetchImpl = fetchImpl;
@@ -60,9 +81,14 @@ class Loaders {
   }
 
   async listFabricLoaders(mcVersion) {
-    const url = `${ENDPOINTS.fabric.meta}/versions/loader/${encodeURIComponent(mcVersion)}`;
-    const data = await getJson(this.fetchImpl, url);
-    return (data || []).map((entry) => ({
+    const urls = ENDPOINTS.fabric.metaMirrors.map(
+      (meta) => `${meta}/versions/loader/${encodeURIComponent(mcVersion)}`
+    );
+    const data = await getJsonAny(this.fetchImpl, urls, {}, this.timeout);
+    if (!Array.isArray(data)) {
+      throw new InstallError(`Fabric не вернул список версий для Minecraft ${mcVersion}. Проверьте номер версии.`);
+    }
+    return data.map((entry) => ({
       version: entry.loader.version,
       stable: entry.loader.stable,
       intermediary: entry.intermediary && entry.intermediary.version
@@ -71,7 +97,7 @@ class Loaders {
 
   /** Промо-версии Forge для конкретной версии MC: recommended + latest. */
   async listForge(mcVersion) {
-    const promos = await getJson(this.fetchImpl, ENDPOINTS.forge.promotions);
+    const promos = await getJson(this.fetchImpl, ENDPOINTS.forge.promotions, {}, this.timeout);
     const out = [];
     const prefix = `${mcVersion}-`;
     for (const [key, value] of Object.entries(promos.promos || {})) {
@@ -87,7 +113,8 @@ class Loaders {
     const data = await getJson(
       this.fetchImpl,
       'https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml',
-      { Accept: 'application/xml' }
+      { Accept: 'application/xml' },
+      this.timeout
     ).catch(() => null);
     let xml = '';
     if (typeof data === 'string') xml = data;
@@ -129,9 +156,13 @@ class Loaders {
         : loaders.find((l) => l.stable) || loaders[0];
       if (!picked) throw new InstallError(`Для Minecraft ${mcVersion} нет Fabric. Проверьте версию.`);
       const id = `fabric-loader-${picked.version}-${mcVersion}`;
-      const profile = await getJson(
+      const profile = await getJsonAny(
         this.fetchImpl,
-        `${ENDPOINTS.fabric.meta}/versions/loader/${encodeURIComponent(mcVersion)}/${encodeURIComponent(picked.version)}/profile/json`
+        ENDPOINTS.fabric.metaMirrors.map(
+          (meta) => `${meta}/versions/loader/${encodeURIComponent(mcVersion)}/${encodeURIComponent(picked.version)}/profile/json`
+        ),
+        {},
+        this.timeout
       );
       profile.id = id;
       await this.writeProfile(id, profile);

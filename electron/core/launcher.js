@@ -10,7 +10,7 @@ const path = require('path');
 const { spawn: nodeSpawn } = require('child_process');
 
 const { Downloads } = require('./downloads');
-const { readJson, writeJson, fileExists, download, sha1File } = require('./util');
+const { readJson, writeJson, fileExists, download, fetchWithTimeout } = require('./util');
 const { Versions } = require('./versions');
 const { buildJvmArgs, buildGameArgs, osName, hasClasspath } = require('./rules');
 
@@ -118,14 +118,13 @@ class Launcher {
 
     let url = INJECTOR_FALLBACK;
     try {
-      const res = await this.fetchImpl('https://api.github.com/repos/yushijinhun/authlib-injector/releases/latest', {
-        headers: { 'User-Agent': 'ProtoPrismMC/2.0', Accept: 'application/vnd.github+json' }
+      const data = await fetchWithTimeout('https://api.github.com/repos/yushijinhun/authlib-injector/releases/latest', {
+        fetchImpl: this.fetchImpl,
+        timeout: 8000,
+        headers: { Accept: 'application/vnd.github+json' }
       });
-      if (res.ok) {
-        const data = await res.json();
-        const asset = (data.assets || []).find((a) => /^authlib-injector.*\.jar$/.test(a.name));
-        if (asset) url = asset.browser_download_url;
-      }
+      const asset = (data.assets || []).find((a) => /^authlib-injector.*\.jar$/.test(a.name));
+      if (asset) url = asset.browser_download_url;
     } catch {
       /* остаётся запасная прямая ссылка */
     }

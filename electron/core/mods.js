@@ -7,7 +7,7 @@ const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 
-const { download, readJson, writeJson, fileExists } = require('./util');
+const { download, readJson, writeJson, fileExists, fetchWithTimeout } = require('./util');
 
 const MODRINTH = 'https://api.modrinth.com/v2';
 const CURSEFORGE = 'https://api.curseforge.com/v1';
@@ -19,23 +19,19 @@ class Mods {
     this.settingsFile = path.join(dataDir, 'settings.json');
   }
 
-  async request(url, { headers = {}, method = 'GET', body } = {}) {
-    const res = await this.fetchImpl(url, {
-      method,
-      headers: { 'User-Agent': 'ProtoPrismMC/2.0', Accept: 'application/json', ...headers },
-      body: body ? JSON.stringify(body) : undefined
-    });
-    if (!res.ok) {
-      let message = `HTTP ${res.status}`;
-      try {
-        const data = await res.json();
-        message = data.description || data.error || message;
-      } catch {
-        /* тело не JSON */
-      }
-      throw new Error(message);
+  async request(url, { headers = {}, method = 'GET', body, timeout = 25000 } = {}) {
+    try {
+      return await fetchWithTimeout(url, {
+        fetchImpl: this.fetchImpl,
+        method,
+        body: body ? JSON.stringify(body) : undefined,
+        headers: { Accept: 'application/json', ...headers },
+        timeout
+      });
+    } catch (err) {
+      // Сообщения CurseForge/Modrinth могут быть полезнее общего текста.
+      throw new Error(err.message);
     }
-    return res.json();
   }
 
   async getCurseForgeKey() {

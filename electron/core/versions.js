@@ -3,7 +3,7 @@
 /**
  * Работа с version_manifest_v2.json и version_manifest.json от Mojang.
  */
-const { readJson, writeJson } = require('./util');
+const { readJson, writeJson, fetchWithTimeout, fetchFirst } = require('./util');
 
 const MANIFESTS = [
   'https://launchermeta.mojang.com/mc/game/version_manifest_v2.json',
@@ -17,9 +17,11 @@ class Versions {
    * @param {string} opts.cacheDir кеш-каталог лаунчера
    * @param {Function} [opts.fetchImpl] для тестов
    */
-  constructor({ cacheDir, fetchImpl = fetch }) {
+  constructor({ cacheDir, fetchImpl = fetch, timeout = 20000, manifestUrls = MANIFESTS }) {
     this.cacheDir = cacheDir;
     this.fetchImpl = fetchImpl;
+    this.timeout = timeout;
+    this.manifestUrls = manifestUrls;
     this.cacheFile = require('path').join(cacheDir, 'versions_manifest.json');
     this.memory = null;
   }
@@ -33,21 +35,20 @@ class Versions {
     }
 
     let lastError = null;
-    for (const url of MANIFESTS) {
-      try {
-        const res = await this.fetchImpl(url, {
-          headers: { 'User-Agent': 'ProtoPrismMC/2.0' }
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        if (!data || !Array.isArray(data.versions)) throw new Error('Некорректный манифест версий');
-        data.__savedAt = Date.now();
-        await writeJson(this.cacheFile, data);
-        this.memory = data;
-        return data;
-      } catch (err) {
-        lastError = err;
-      }
+    try {
+      // Оба адреса Mojang опрашиваются параллельно: ждём один таймаут, не два.
+      const data = await fetchFirst(this.manifestUrls, {
+        fetchImpl: this.fetchImpl,
+        timeout: this.timeout
+      });
+      if (!data || !Array.isArray(data.versions)) throw new Error('Некорректный манифест версий');
+      const clean = { latest: data.latest, versions: data.versions, __savedAt: Date.now() };
+      this.memory = clean;
+      // Кеш необязателен: сбой записи не должен ломать список версий.
+      await writeJson(this.cacheFile, clean).catch(() => {});
+      return clean;
+    } catch (err) {
+      lastError = err;
     }
 
     // Сеть недоступна, но кеш есть — работаем офлайн.
@@ -79,9 +80,7 @@ class Versions {
   async getVersionJson(id) {
     const entry = await this.getVersionEntry(id);
     if (!entry) throw new Error(`Версия ${id} не найдена в манифесте Mojang`);
-    const res = await this.fetchImpl(entry.url, { headers: { 'User-Agent': 'ProtoPrismMC/2.0' } });
-    if (!res.ok) throw new Error(`HTTP ${res.status} при загрузке JSON версии ${id}`);
-    return res.json();
+    return fetchWithTimeout(entry.url, { fetchImpl: this.fetchImpl, timeout: this.timeout });
   }
 
   static latestRelease(list) {

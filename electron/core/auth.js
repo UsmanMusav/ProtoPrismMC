@@ -6,7 +6,7 @@
  */
 const crypto = require('crypto');
 const path = require('path');
-const { readJson, writeJson } = require('./util');
+const { readJson, writeJson, fetchWithTimeout } = require('./util');
 
 const ELYBY = {
   id: 'elyby',
@@ -140,31 +140,21 @@ class AuthManager {
     };
   }
 
-  async request(url, body, { method = 'POST' } = {}) {
-    const res = await this.fetchImpl(url, {
-      method,
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        'User-Agent': 'ProtoPrismMC/2.0'
-      },
-      body: body ? JSON.stringify(body) : undefined
-    });
-    let data = null;
-    const text = await res.text();
-    if (text) {
-      try {
-        data = JSON.parse(text);
-      } catch {
-        data = { errorMessage: text };
-      }
-    }
-    if (!res.ok) {
-      const message = (data && (data.errorMessage || data.error)) || `HTTP ${res.status}`;
+  async request(url, body, { method = 'POST', timeout = 20000 } = {}) {
+    try {
+      const data = await fetchWithTimeout(url, {
+        fetchImpl: this.fetchImpl,
+        method,
+        body: body ? JSON.stringify(body) : undefined,
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        timeout
+      });
+      return data || {};
+    } catch (err) {
+      const message = err.message || String(err);
       const requires2fa = /two factor|2fa/i.test(message);
-      throw new AuthError(message, { requires2fa, status: res.status, code: data && data.error });
+      throw new AuthError(message, { requires2fa, status: err.status || 0, code: err.code || '' });
     }
-    return data || {};
   }
 
   /**

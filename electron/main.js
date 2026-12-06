@@ -162,25 +162,49 @@ handle('instances:openFolder', async (id) => {
   return { path: dir };
 });
 
-// Установка загрузчика для существующего инстанса
+// Установка загрузчика для существующего инстанса.
+// Ограничение по времени: даже зависший DNS не должен держать окно вечно.
+const LOADER_TIMEOUT_MS = 45000;
+
+function withTimeout(promise, ms, message) {
+  let timer;
+  const timeout = new Promise((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 handle('instances:installLoader', async (id) => {
   const instance = await instances.get(id);
   if (!instance) throw new Error('Инстанс не найден');
   if (!instance.loader || instance.loader === 'vanilla') {
     await instances.update(id, { loaderInstalled: true });
-    return { id: instance.version, loader: 'vanilla' };
+    return { id: instance.version, loader: 'vanilla', skipped: true };
   }
-  emit('progress', { phase: 'loader', message: `Установка ${instance.loader}...` });
-  const result = await loaders.install({
-    mcVersion: instance.version,
-    loader: instance.loader,
-    loaderVersion: instance.loaderVersion || undefined
-  });
-  await instances.update(id, {
-    loaderVersion: result.loaderVersion || instance.loaderVersion,
-    loaderInstalled: true
-  });
-  return result;
+
+  emit('progress', { phase: 'loader', message: `Установка ${instance.loader}…`, loader: instance.loader });
+
+  const label = instance.loader === 'forge' ? 'Forge' : instance.loader === 'neoforge' ? 'NeoForge' : 'Fabric';
+  try {
+    const result = await withTimeout(
+      loaders.install({
+        mcVersion: instance.version,
+        loader: instance.loader,
+        loaderVersion: instance.loaderVersion || undefined
+      }),
+      LOADER_TIMEOUT_MS,
+      `Не удалось установить ${label}: сервер не ответил за ${LOADER_TIMEOUT_MS / 1000} с. ` +
+        'Проверьте интернет или включите VPN, затем нажмите «Повторить».'
+    );
+    await instances.update(id, {
+      loaderVersion: result.loaderVersion || instance.loaderVersion,
+      loaderInstalled: true
+    });
+    emit('progress', { phase: 'loader-done', loader: instance.loader });
+    return result;
+  } catch (err) {
+    throw new Error(err.message || `Не удалось установить ${label}`);
+  }
 });
 
 // ---------- Моды ----------
