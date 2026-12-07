@@ -83,13 +83,27 @@ test('markPlayed обновляет время и счётчик минут', as
   assert.ok(played.lastPlayed > 0);
 });
 
-test('duplicate копирует моды и файлы', async () => {
+test('duplicate копирует моды, файлы и настройки', async () => {
   const instances = makeInstances();
-  const instance = await instances.create({ name: 'Base', version: '1.20.1', loader: 'forge' });
+  const instance = await instances.create({
+    name: 'Base',
+    version: '1.20.1',
+    loader: 'forge',
+    loaderVersion: '47.4.0',
+    memory: { min: '2G', max: '6G' },
+    loaderInstalled: true
+  });
   fs.writeFileSync(path.join(instances.modsDir(instance.id), 'mod.jar'), 'jar');
   const copy = await instances.duplicate(instance.id, 'Base copy');
   assert.equal(copy.loader, 'forge');
   assert.ok(fs.existsSync(path.join(instances.modsDir(copy.id), 'mod.jar')));
+  // Регрессия: копия теряла память и флаг загрузчика — первый запуск
+  // копии заново ставил Forge и сбрасывал лимит ОЗУ на 4G.
+  assert.deepEqual(copy.memory, { min: '2G', max: '6G' });
+  assert.equal(copy.loaderInstalled, true);
+  assert.equal(copy.loaderVersion, '47.4.0');
+  // Игровое время копии — ноль: это новая сборка.
+  assert.equal(copy.playTimeMinutes, 0);
 });
 
 test('Settings: значения по умолчанию, частичное обновление памяти', async () => {

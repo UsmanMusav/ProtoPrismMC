@@ -13,7 +13,7 @@
     <rect x="20" y="24" width="32" height="32" rx="7" fill="#24272f" stroke="#2c3038"/>
     <text x="29" y="46" font-family="Segoe UI, sans-serif" font-size="15" font-weight="600" fill="#e6e8ec">P</text>
     <text x="62" y="38" font-family="Segoe UI, sans-serif" font-size="14" font-weight="600" fill="#e6e8ec">ProtoPrismMC</text>
-    <text x="62" y="53" font-family="Segoe UI, sans-serif" font-size="11" fill="#9aa1ad">Minecraft 2.0.0</text>
+    <text x="62" y="53" font-family="Segoe UI, sans-serif" font-size="11" fill="#9aa1ad">Minecraft 2.1.0</text>
 
     <rect x="16" y="86" width="208" height="30" rx="6" fill="rgba(63,157,99,0.14)"/>
     <text x="28" y="106" font-family="Segoe UI, sans-serif" font-size="13" font-weight="600" fill="#e6e8ec">Играть</text>

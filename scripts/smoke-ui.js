@@ -74,7 +74,8 @@ function check(name, condition, extra = '') {
   check('панель выбранной сборки', $('.detail-panel') === $('#active-panel'));
   check('в панели показана версия', $('#active-version').textContent.includes('Minecraft'), $('#active-version').textContent);
   check('в панели показан загрузчик', $('#active-loader').textContent.length > 0, $('#active-loader').textContent);
-  check('в панели есть действия', ['#btn-active-mods', '#btn-active-edit', '#btn-active-delete'].every((sel) => $(sel)));
+  check('в панели есть действия', ['#btn-active-mods', '#btn-active-edit', '#btn-active-delete', '#btn-active-duplicate'].every((sel) => $(sel)));
+  check('игровое время у сборки без запусков', $('#active-playtime').textContent === 'Ещё не играли', $('#active-playtime').textContent);
   check('карточка без кнопок «Моды/Изменить»', $$('.instance-card [data-mods], .instance-card [data-edit]').length === 0);
   check('у карточки есть «Играть»', $$('.instance-card [data-play]').length === 3);
 
@@ -84,6 +85,7 @@ function check(name, condition, extra = '') {
   await sleep(80);
   check('выбор карточки обновляет панель', $('#active-instance-name').textContent.includes('Create'), $('#active-instance-name').textContent);
   check('подсвечена одна карточка', $$('.instance-card.selected').length === 1);
+  check('игровое время пересчитано для выбранной сборки', $('#active-playtime').textContent === '5 ч 20 мин', $('#active-playtime').textContent);
 
   // «Моды и ресурспаки» из панели открывает нужный раздел.
   $('#btn-active-mods').click();
@@ -113,6 +115,15 @@ function check(name, condition, extra = '') {
   check('своя картинка применяется', Boolean($('#icon-cell-custom.selected')));
   window.document.querySelector('#btn-edit-cancel').click();
   await sleep(100);
+
+  // Дублирование сборки (функция Prism): копия появляется в списке.
+  const cardsBefore = $$('#instance-grid .instance-card').length;
+  $('#btn-active-duplicate').click();
+  await sleep(250);
+  check('дублирование добавляет сборку', $$('#instance-grid .instance-card').length === cardsBefore + 1, `${cardsBefore} → ${$$('#instance-grid .instance-card').length}`);
+  check('копия подписана в списке', $('#instance-grid').textContent.includes('(копия)'));
+  check('панель переключилась на копию', $('#active-instance-name').textContent.includes('(копия)'), $('#active-instance-name').textContent);
+  check('у копии своё игровое время', $('#active-playtime').textContent === 'Ещё не играли', $('#active-playtime').textContent);
 
   // Диагностика падения: карточка скрыта, пока игра не упала.
   check('карточка краша скрыта при запуске', $('#crash-card').hidden);

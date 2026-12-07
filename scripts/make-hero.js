@@ -11,6 +11,8 @@ const { execFileSync } = require('child_process');
 
 const OUT_DIR = path.resolve(__dirname, '../site/assets');
 const OUT_PNG = path.join(OUT_DIR, 'hero-screenshot.png');
+// Номер версии в сайдбаре — тот же, что в package.json (его же обновляет set-version).
+const APP_VERSION = require('../package.json').version;
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -58,7 +60,7 @@ const svg = `<?xml version="1.0" encoding="UTF-8"?>
     <rect x="20" y="24" width="32" height="32" rx="7" fill="#24272f" stroke="#2c3038"/>
     <text x="29" y="46" font-family="Segoe UI, sans-serif" font-size="15" font-weight="600" fill="#e6e8ec">P</text>
     <text x="62" y="38" font-family="Segoe UI, sans-serif" font-size="14" font-weight="600" fill="#e6e8ec">ProtoPrismMC</text>
-    <text x="62" y="53" font-family="Segoe UI, sans-serif" font-size="11" fill="#9aa1ad">Minecraft 2.0.0</text>
+    <text x="62" y="53" font-family="Segoe UI, sans-serif" font-size="11" fill="#9aa1ad">Minecraft ${APP_VERSION}</text>
 
     ${['Играть', 'Сборка', 'Настройки']
       .map((label, i) => {

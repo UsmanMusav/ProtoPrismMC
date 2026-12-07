@@ -95,9 +95,9 @@ function createMock() {
   ];
 
   const instances = [
-    { id: 'vanilla-1-21-5', name: 'Ванильная 1.21.5', version: '1.21.5', loader: 'vanilla', loaderVersion: '', icon: 'grass', modsCount: 0, memory: { ...memory }, lastPlayed: Date.now() - 1000 * 60 * 42, createdAt: Date.now() - 1000 * 60 * 60 * 24 * 6 },
-    { id: 'create-1-20-1', name: 'Create 1.20.1', version: '1.20.1', loader: 'forge', loaderVersion: '47.4.0', icon: 'pickaxe', modsCount: 3, memory: { ...memory }, lastPlayed: Date.now() - 1000 * 60 * 60 * 20, createdAt: Date.now() - 1000 * 60 * 60 * 24 * 14 },
-    { id: 'sodium-1-21-4', name: 'Sodium+', version: '1.21.4', loader: 'fabric', loaderVersion: '0.16.9', icon: 'creeper', modsCount: 5, memory: { min: '2G', max: '6G' }, lastPlayed: Date.now() - 1000 * 60 * 60 * 24 * 3, createdAt: Date.now() - 1000 * 60 * 60 * 24 * 30 }
+    { id: 'vanilla-1-21-5', name: 'Ванильная 1.21.5', version: '1.21.5', loader: 'vanilla', loaderVersion: '', icon: 'grass', modsCount: 0, memory: { ...memory }, playTimeMinutes: 0, lastPlayed: Date.now() - 1000 * 60 * 42, createdAt: Date.now() - 1000 * 60 * 60 * 24 * 6 },
+    { id: 'create-1-20-1', name: 'Create 1.20.1', version: '1.20.1', loader: 'forge', loaderVersion: '47.4.0', icon: 'pickaxe', modsCount: 3, memory: { ...memory }, playTimeMinutes: 320, lastPlayed: Date.now() - 1000 * 60 * 60 * 20, createdAt: Date.now() - 1000 * 60 * 60 * 24 * 14 },
+    { id: 'sodium-1-21-4', name: 'Sodium+', version: '1.21.4', loader: 'fabric', loaderVersion: '0.16.9', icon: 'creeper', modsCount: 5, memory: { min: '2G', max: '6G' }, playTimeMinutes: 62, lastPlayed: Date.now() - 1000 * 60 * 60 * 24 * 3, createdAt: Date.now() - 1000 * 60 * 60 * 24 * 30 }
   ];
 
   const installed = {
@@ -145,7 +145,7 @@ function createMock() {
     },
     app: {
       info: () => ok({
-        version: '2.0.0',
+        version: '2.1.0',
         platform: 'linux',
         dir: '~/ProtoPrismMC',
         rootDir: '~/ProtoPrismMC',
@@ -231,7 +231,7 @@ function createMock() {
       iconData: (id) => ok({ dataUrl: customIcons[id] || null }),
       create: (data) => {
         const id = `${data.loader}-${data.version}-${Date.now()}`;
-        const instance = { id, name: data.name, version: data.version, loader: data.loader || 'vanilla', loaderVersion: '', modsCount: 0, memory: { ...memory }, lastPlayed: null, createdAt: Date.now() };
+        const instance = { id, name: data.name, version: data.version, loader: data.loader || 'vanilla', loaderVersion: '', modsCount: 0, memory: { ...memory }, playTimeMinutes: 0, lastPlayed: null, createdAt: Date.now() };
         instances.push(instance);
         return ok(instance);
       },
@@ -255,7 +255,20 @@ function createMock() {
         if (index >= 0) instances.splice(index, 1);
         return ok({ ok: true, deleteFiles: Boolean(opts && opts.deleteFiles) });
       },
-      duplicate: (id) => ok(instances.find((i) => i.id === id) || instances[0]),
+      duplicate: (id) => {
+        const source = instances.find((i) => i.id === id) || instances[0];
+        if (!source) return { ok: false, error: 'Сборка не найдена' };
+        const copy = {
+          ...source,
+          id: `${source.id}-copy-${instances.length}`,
+          name: `${source.name} (копия)`,
+          playTimeMinutes: 0,
+          lastPlayed: null,
+          createdAt: Date.now()
+        };
+        instances.push(copy);
+        return ok(copy);
+      },
       openFolder: () => ok({ path: '~/ProtoPrismMC/instances/demo/minecraft' }),
       installLoader: async (id) => {
         // Задержка ~2.5 с: в демо видно таймер и статус установки.

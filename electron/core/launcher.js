@@ -16,6 +16,9 @@ const { Versions } = require('./versions');
 const { buildJvmArgs, buildGameArgs, osName, hasClasspath } = require('./rules');
 const { analyzeCrash, latestCrashReport, readLogTail, javaMajorFromOutput, requiredJavaMajor } = require('./crash');
 
+// Номер версии лаунчера — из package.json, чтобы не держать копию в коде.
+const APP_VERSION = require('../../package.json').version;
+
 const INJECTOR_FALLBACK = 'https://github.com/yushijinhun/authlib-injector/releases/download/v1.2.8/authlib-injector-1.2.8.jar';
 const PATCHED_LIBS = [
   // Конкретные артефакты Minecraft, которые могут содержать уязвимый log4j (CVE-2021-44228)
@@ -229,7 +232,7 @@ class Launcher {
       auth_xuid: '',
       natives_directory: ensured.nativesDir,
       launcher_name: 'ProtoPrismMC',
-      launcher_version: '2.0.0',
+      launcher_version: APP_VERSION,
       classpath: ensured.classpath.join(path.delimiter),
       classpath_separator: path.delimiter,
       library_directory: this.dirs.libraries,
@@ -277,7 +280,7 @@ class Launcher {
       extraJvm.push(arg);
     };
     addProp('-Dminecraft.launcher.brand=ProtoPrismMC');
-    addProp('-Dminecraft.launcher.version=2.0');
+    addProp(`-Dminecraft.launcher.version=${APP_VERSION}`);
     addProp('-Dlog4j2.formatMsgNoLookups=true');
     addProp(`-Djava.library.path=${ensured.nativesDir}`);
     addProp(`-Dminecraft.client.jar=${clientJar}`);
@@ -422,7 +425,9 @@ class Launcher {
     const child = this.spawnImpl(prepared.command, prepared.args, {
       cwd: prepared.cwd,
       env: { ...process.env, ...(options.env || {}) },
-      windowsHide: false
+      // Без этого на Windows рядом с игрой открывается чёрное консольное
+      // окно java.exe — вывод и так идёт в журнал лаунчера.
+      windowsHide: true
     });
     this.process = child;
 
@@ -520,4 +525,4 @@ class Launcher {
   }
 }
 
-module.exports = { Launcher, mcAtMost, PATCHED_LIBS, INJECTOR_FALLBACK, classifyExit };
+module.exports = { Launcher, mcAtMost, PATCHED_LIBS, INJECTOR_FALLBACK, classifyExit, APP_VERSION };

@@ -189,7 +189,7 @@ class Instances {
   }
 
   /** Создание инстанса: папка minecraft (+mods, resourcepacks...). */
-  async create({ name, version, loader = 'vanilla', loaderVersion = '', memory, icon = 'grass', notes = '' }) {
+  async create({ name, version, loader = 'vanilla', loaderVersion = '', memory, icon = 'grass', notes = '', loaderInstalled = false }) {
     if (!name || !String(name).trim()) throw new Error('Укажите название инстанса');
     if (!version) throw new Error('Выберите версию Minecraft');
 
@@ -207,7 +207,7 @@ class Instances {
       version,
       loader,
       loaderVersion: loaderVersion || '',
-      loaderInstalled: false,
+      loaderInstalled: Boolean(loaderInstalled),
       icon,
       notes,
       createdAt: Date.now(),
@@ -274,8 +274,12 @@ class Instances {
       version: source.version,
       loader: source.loader,
       loaderVersion: source.loaderVersion,
+      // Настройки копии — те же, что у оригинала: память и готовность
+      // загрузчика (профиль лежит в общем кеше, копии он тоже подходит).
+      memory: source.memory,
       icon: source.icon,
-      notes: source.notes
+      notes: source.notes,
+      loaderInstalled: Boolean(source.loaderInstalled)
     });
     await fsp.cp(this.gameDir(id), this.gameDir(copy.id), { recursive: true, force: true });
     // Иконка — часть сборки: копия не должна отличаться на вид.

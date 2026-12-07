@@ -217,13 +217,24 @@ class Mods {
     };
   }
 
-  async installCurseForge(modId, { modsDir, onProgress = () => {}, signal = null } = {}) {
+  async installCurseForge(modId, { modsDir, version, onProgress = () => {}, signal = null } = {}) {
     const apiKey = await this.getCurseForgeKey();
     if (!apiKey) throw new Error('Для CurseForge нужен API-ключ (Настройки → CurseForge)');
-    const files = await this.request(`${CURSEFORGE}/mods/${encodeURIComponent(modId)}/files?pageSize=1`, {
-      headers: { 'x-api-key': apiKey }
-    });
-    const file = files.data && files.data[0];
+    const headers = { 'x-api-key': apiKey };
+    // Берём файл под версию игры: иначе ставится последний релиз, часто
+    // несовместимый — и игра падает на загрузке мода.
+    let file = null;
+    if (version) {
+      const filtered = await this.request(
+        `${CURSEFORGE}/mods/${encodeURIComponent(modId)}/files?pageSize=1&gameVersion=${encodeURIComponent(version)}`,
+        { headers }
+      ).catch(() => null);
+      file = filtered && filtered.data && filtered.data[0];
+    }
+    if (!file) {
+      const files = await this.request(`${CURSEFORGE}/mods/${encodeURIComponent(modId)}/files?pageSize=1`, { headers });
+      file = files.data && files.data[0];
+    }
     if (!file) throw new Error('У мода нет файлов');
     await fsp.mkdir(modsDir, { recursive: true });
     const url = file.downloadUrl || `https://edge.forgecdn.net/files/${Math.floor(file.id / 1000)}/${file.id % 1000}/${file.fileName}`;
@@ -250,28 +261,34 @@ class Mods {
     return { ok: false, error: 'Файл не найден' };
   }
 
-  /** Список установленных модов инстанса. */
+  /**
+   * Список установленных файлов инстанса: моды (.jar) и ресурспаки/шейдеры
+   * (.zip). Отключённые лежат с суффиксом .disabled — игра их не видит.
+   */
   async list(modsDir) {
     if (!(await fileExists(modsDir))) return [];
     const entries = await fsp.readdir(modsDir);
     const mods = [];
     for (const entry of entries) {
-      if (!entry.endsWith('.jar') && !entry.endsWith('.disabled')) continue;
+      const base = entry.replace(/\.disabled$/, '');
+      if (!base.endsWith('.jar') && !base.endsWith('.zip')) continue;
       const stat = await fsp.stat(path.join(modsDir, entry)).catch(() => null);
       mods.push({
         name: entry,
-        enabled: entry.endsWith('.jar'),
+        enabled: !entry.endsWith('.disabled'),
         size: stat ? stat.size : 0
       });
     }
     return mods.sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  /** Включение/выключение мода переименованием в .disabled. */
+  /** Включение/выключение файла переименованием в .disabled (для .jar и .zip). */
   async toggle(modsDir, filename) {
     const source = path.join(modsDir, path.basename(filename));
     if (!(await fileExists(source))) throw new Error('Файл не найден');
-    const target = source.endsWith('.jar') ? `${source}.disabled` : source.replace(/\.disabled$/, '');
+    const target = source.endsWith('.disabled')
+      ? source.replace(/\.disabled$/, '')
+      : `${source}.disabled`;
     await fsp.rename(source, target);
     return { ok: true, name: path.basename(target) };
   }

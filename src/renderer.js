@@ -103,6 +103,18 @@ function timeAgo(timestamp) {
   return days === 1 ? 'вчера' : `${days} дн назад`;
 }
 
+/** Суммарное время в игре — как в Prism: «5 ч 20 мин», «1 д 4 ч». */
+function formatPlayTime(minutes) {
+  const total = Math.max(0, Math.round(Number(minutes) || 0));
+  if (total < 1) return 'Ещё не играли';
+  if (total < 60) return `${total} мин`;
+  const days = Math.floor(total / 1440);
+  const hours = Math.floor((total % 1440) / 60);
+  const mins = total % 60;
+  if (days > 0) return `${days} д ${hours} ч`;
+  return mins ? `${hours} ч ${mins} мин` : `${hours} ч`;
+}
+
 /* ---------------- Навигация ---------------- */
 
 $$('.nav-item').forEach((btn) => btn.addEventListener('click', () => showPage(btn.dataset.page)));
@@ -312,10 +324,11 @@ function renderHero() {
     $('#active-loader').textContent = `${loaderLabel(instance.loader)}${instance.loaderVersion ? ` ${instance.loaderVersion}` : ''}`;
     $('#active-content').textContent = instance.modsCount ? `${instance.modsCount} модов` : 'Без модов';
     $('#active-last-played').textContent = instance.lastPlayed ? timeAgo(instance.lastPlayed) : 'Ещё не запускалась';
+    $('#active-playtime').textContent = formatPlayTime(instance.playTimeMinutes);
 
     folderBtn.hidden = false;
     folderBtn.dataset.folder = instance.id;
-    ['#btn-active-mods', '#btn-active-edit', '#btn-active-delete'].forEach((sel) => {
+    ['#btn-active-mods', '#btn-active-edit', '#btn-active-duplicate', '#btn-active-delete'].forEach((sel) => {
       const el = $(sel);
       if (el) el.dataset.instance = instance.id;
     });
@@ -325,7 +338,7 @@ function renderHero() {
     const activeIcon = $('#active-instance-icon');
     if (activeIcon) activeIcon.innerHTML = '<div class="detail-icon" id="active-instance-letter">?</div>';
     $('#home-subtitle').textContent = 'Создайте первую сборку';
-    ['#active-version', '#active-loader', '#active-content', '#active-last-played'].forEach((sel) => {
+    ['#active-version', '#active-loader', '#active-content', '#active-last-played', '#active-playtime'].forEach((sel) => {
       const el = $(sel);
       if (el) el.textContent = '—';
     });
@@ -458,6 +471,22 @@ $('#btn-active-edit').addEventListener('click', () => {
   const id = $('#btn-active-edit').dataset.instance || selectedInstanceId();
   if (id) openEditInstance(id);
 });
+$('#btn-active-duplicate').addEventListener('click', async () => {
+  const id = $('#btn-active-duplicate').dataset.instance || selectedInstanceId();
+  if (!id) return;
+  const btn = $('#btn-active-duplicate');
+  btn.disabled = true;
+  try {
+    const copy = await call(api.instances.duplicate(id), 'Не удалось продублировать');
+    state.activeInstanceId = copy.id;
+    await loadInstances();
+    toast('Сборка продублирована', 'success');
+  } catch (err) {
+    toast(err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
 $('#btn-active-delete').addEventListener('click', () => {
   const id = $('#btn-active-delete').dataset.instance || selectedInstanceId();
   if (id) deleteInstance(id);
@@ -486,6 +515,18 @@ let editingId = null;
  * не знает про конкретные картинки.
  */
 const iconState = { presets: [], data: {}, loaded: false };
+
+/** Подписи пресетов иконок: в подсказке не должно быть «grass». */
+const ICON_TITLES = {
+  grass: 'Трава',
+  pickaxe: 'Кирка',
+  creeper: 'Крипер',
+  sword: 'Меч',
+  chest: 'Сундук',
+  nether: 'Нижний мир',
+  end: 'Энд',
+  redstone: 'Редстоун'
+};
 
 /** SVG пресета рисуем в CSS-маске? Нет — отдаём как <img>, проще и без сборки. */
 function presetIconUrl(name) {
@@ -520,7 +561,7 @@ function renderIconGrid(instance) {
 
   for (const name of iconState.presets) {
     const src = presetIconUrl(name);
-    cells.push(`<button class="icon-cell ${chosen === name ? 'selected' : ''}" data-icon="${escapeHtml(name)}" title="${escapeHtml(name)}">
+    cells.push(`<button class="icon-cell ${chosen === name ? 'selected' : ''}" data-icon="${escapeHtml(name)}" title="${escapeHtml(ICON_TITLES[name] || name)}">
       ${src ? `<img src="${escapeHtml(src)}" alt="" draggable="false" />` : `<span class="icon-letter">${escapeHtml(name.slice(0, 1).toUpperCase())}</span>`}
     </button>`);
   }
@@ -710,7 +751,11 @@ $('#create-loader').addEventListener('change', () => {
   refreshLoaderVersions();
 });
 
+let loaderVersionsToken = 0;
 async function refreshLoaderVersions() {
+  // Токен против гонки: медленный ответ по старой версии не должен
+  // перетереть список, открытый для новой.
+  const token = ++loaderVersionsToken;
   const mcVersion = $('#create-version').value;
   const loader = $('#create-loader').value;
   const select = $('#create-loader-version');
@@ -718,6 +763,7 @@ async function refreshLoaderVersions() {
   if (!mcVersion || loader === 'vanilla') return;
   try {
     const all = await call(api.versions.loaders(mcVersion));
+    if (token !== loaderVersionsToken) return;
     const list = all[loader] || [];
     select.innerHTML = '<option value="">Автоматически</option>' + list.map((item) => {
       const version = item.version;
@@ -730,6 +776,7 @@ async function refreshLoaderVersions() {
       select.innerHTML = '<option value="">Нет доступных версий</option>';
     }
   } catch (err) {
+    if (token !== loaderVersionsToken) return;
     console.warn(err);
   }
 }
@@ -901,6 +948,8 @@ async function play(instanceId) {
     $('#launch-status').textContent = `Игра запущена (pid ${result.pid})`;
     $('#btn-kill').hidden = false;
   } catch (err) {
+    // Прогресс-бар иначе остаётся висеть на последнем проценте после ошибки.
+    $('#progress-wrap').hidden = true;
     $('#launch-status').textContent = `Ошибка: ${err.message}`;
     logLine(`[ошибка] ${err.message}`, 'err');
     toast(err.message, 'error');
@@ -1154,6 +1203,7 @@ function showBrowse(show) {
   if (show) $('#content-query').focus();
 }
 
+let searchToken = 0;
 async function searchContent(query) {
   const instance = currentContentInstance();
   const kind = currentKind();
@@ -1166,6 +1216,9 @@ async function searchContent(query) {
     return;
   }
 
+  // Токен против гонки: результат медленного старого запроса не должен
+  // перетереть свежий (пользователь успел ввести ещё одно слово).
+  const token = ++searchToken;
   container.innerHTML = '<div class="empty">Ищу в Modrinth…</div>';
   try {
     const params = {
@@ -1177,6 +1230,7 @@ async function searchContent(query) {
     const data = source === 'curseforge'
       ? await call(api.mods.searchCurseForge(params))
       : await call(api.mods.search(params));
+    if (token !== searchToken) return;
 
     if (data.requiresKey) {
       container.innerHTML = `<div class="empty">${escapeHtml(data.message)}</div>`;
@@ -1240,6 +1294,7 @@ async function searchContent(query) {
       }
     }));
   } catch (err) {
+    if (token !== searchToken) return;
     container.innerHTML = `<div class="empty">Ошибка: ${escapeHtml(err.message)}</div>`;
   }
 }
@@ -1420,9 +1475,17 @@ api.on('game-log', (data) => {
   }
 });
 
+/** Заголовок падения: верхний или из первой причины (диagnosis может быть частичным). */
+function crashTitle(diagnosis) {
+  if (!diagnosis) return 'Игра упала';
+  return diagnosis.title
+    || (diagnosis.causes && diagnosis.causes[0] && diagnosis.causes[0].title)
+    || 'Игра упала';
+}
+
 api.on('game-crash', (data) => {
   if (!data) return;
-  logLine(`[краш] ${data.title}`, 'err');
+  logLine(`[краш] ${crashTitle(data)}`, 'err');
   showCrash(data);
 });
 
@@ -1455,7 +1518,7 @@ api.on('game-state', (data) => {
       // Статус ставим после updatePlayAvailability: он перезаписывает строку
       // на «Готово к запуску», и причина падения терялась.
       updatePlayAvailability();
-      $('#launch-status').textContent = `Игра упала: ${data.diagnosis.title}`;
+      $('#launch-status').textContent = `Игра упала: ${crashTitle(data.diagnosis)}`;
     } else {
       updatePlayAvailability();
       $('#launch-status').textContent = data.error ? `Игра закрылась: ${data.error}` : 'Игра закрыта';

@@ -139,7 +139,7 @@ handle('auth:setActive', async (id) => {
 handle('auth:skin', async (uuid) => {
   try {
     const res = await fetch(`https://skinsystem.ely.by/textures/${encodeURIComponent(uuid)}`, {
-      headers: { 'User-Agent': 'ProtoPrismMC/2.0' }
+      headers: { 'User-Agent': `ProtoPrismMC/${app.getVersion()}` }
     });
     if (res.status === 204 || !res.ok) return { skin: null };
     const data = await res.json();
@@ -279,6 +279,7 @@ handle('mods:install', async ({ instanceId, projectId, source, type }) => {
   if (source === 'curseforge') {
     return mods.installCurseForge(projectId, {
       modsDir: target,
+      version: instance.version,
       onProgress: (p) => emit('progress', { phase: 'content', kind, ...p })
     });
   }
@@ -294,7 +295,8 @@ handle('mods:installCurseForge', async (params) => {
   const instance = await instances.get(params.instanceId);
   if (!instance) throw new Error('Сборка не найдена');
   return mods.installCurseForge(params.projectId, {
-    modsDir: CONTENT_KINDS[kindOf(params.type)].dir(params.instanceId)
+    modsDir: CONTENT_KINDS[kindOf(params.type)].dir(params.instanceId),
+    version: instance.version
   });
 });
 handle('mods:installed', async (instanceId, type) =>
@@ -313,6 +315,12 @@ handle('mods:addFile', async ({ instanceId, name, type, data }) => {
   const dir = CONTENT_KINDS[kind].dir(instanceId);
   const safe = path.basename(String(name || ''));
   if (!safe) throw new Error('Некорректное имя файла');
+  // Иначе файл ляжет в папку, но не появится в списке (там фильтр .jar/.zip)
+  // и удалить его будет неоткуда.
+  const needed = kind === 'mod' ? '.jar' : '.zip';
+  if (!safe.toLowerCase().endsWith(needed)) {
+    throw new Error(`Для этого раздела нужен файл ${needed}: ${safe}`);
+  }
   const buffer = Buffer.from(data || []);
   if (!buffer.length) throw new Error('Файл пустой');
   fs.mkdirSync(dir, { recursive: true });

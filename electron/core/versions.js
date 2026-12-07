@@ -11,6 +11,30 @@ const MANIFESTS = [
 ];
 const CACHE_TTL = 1000 * 60 * 30; // 30 минут
 
+/** Мажорные версии компонентов java-runtime из all.json от Mojang. */
+const RUNTIME_MAJORS = {
+  'jre-legacy': 8,
+  'java-runtime-alpha': 8,
+  'java-runtime-beta': 16,
+  'java-runtime-gamma': 17,
+  'java-runtime-delta': 21
+};
+
+/**
+ * Мажор из поля `javaVersion.component`. У настоящих профилей Mojang там
+ * `java-runtime-delta` (число отдельно в majorVersion), в старых/тестовых —
+ * `java-17`. Без этого Number('java-runtime-delta') = NaN и Java падала на 8.
+ */
+function componentJavaMajor(component) {
+  const key = String(component || '').trim().toLowerCase();
+  if (!key) return null;
+  if (RUNTIME_MAJORS[key]) return RUNTIME_MAJORS[key];
+  const javaDigits = key.match(/^java[-_]?(\d+)/);
+  if (javaDigits) return parseInt(javaDigits[1], 10);
+  const leading = key.match(/^(\d+)/);
+  return leading ? parseInt(leading[1], 10) : null;
+}
+
 class Versions {
   /**
    * @param {object} opts
@@ -88,12 +112,22 @@ class Versions {
     return entry ? entry.id : null;
   }
 
+  /**
+   * Мажорная версия Java для профиля. У настоящих профилей Mojang есть
+   * javaVersion.majorVersion (число); component вида «java-runtime-delta» или
+   * «java-17» разбирается отдельно — раньше он уходил в вызывающий код
+   * строкой, Number() давал NaN, и по умолчанию бралась Java 8.
+   */
   static javaMajor(versionJson) {
-    const component = versionJson && versionJson.javaVersion && versionJson.javaVersion.component;
-    if (component) return String(component);
+    const javaVersion = versionJson && versionJson.javaVersion;
+    if (!javaVersion) return '8';
+    const fromMajor = parseInt(javaVersion.majorVersion, 10);
+    if (Number.isFinite(fromMajor) && fromMajor > 0) return String(fromMajor);
+    const fromComponent = componentJavaMajor(javaVersion.component);
+    if (fromComponent) return String(fromComponent);
     // Старые версии требуют Java 8.
     return '8';
   }
 }
 
-module.exports = { Versions, MANIFESTS, CACHE_TTL };
+module.exports = { Versions, MANIFESTS, CACHE_TTL, componentJavaMajor, RUNTIME_MAJORS };

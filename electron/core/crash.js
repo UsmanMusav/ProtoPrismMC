@@ -13,6 +13,7 @@ const fsp = fs.promises;
 const path = require('path');
 
 const { fileExists } = require('./util');
+const { componentJavaMajor } = require('./versions');
 
 /** Сколько читать из файлов: отчёт краша бывает на мегабайт. */
 const MAX_READ = 400 * 1024;
@@ -261,14 +262,14 @@ function javaMajorFromOutput(output) {
 
 /**
  * Сколько Java нужно версии игры. В профиле есть javaVersion.majorVersion,
- * но у старых версий его нет — тогда опираемся на номер версии игры.
+ * но у старых версий его нет — тогда опираемся на компонент и номер версии игры.
  */
 function requiredJavaMajor(profile) {
   const fromProfile = profile && profile.javaVersion && profile.javaVersion.majorVersion;
   if (fromProfile) return parseInt(fromProfile, 10) || null;
 
   const component = profile && profile.javaVersion && profile.javaVersion.component;
-  const fromComponent = parseJavaMajor(component);
+  const fromComponent = componentJavaMajor(component);
   if (fromComponent) return fromComponent;
 
   const id = String((profile && profile.inheritsFrom) || (profile && profile.id) || '');
@@ -295,6 +296,7 @@ module.exports = {
   readLogTail,
   parseJavaMajor,
   javaMajorFromOutput,
+  componentJavaMajor,
   requiredJavaMajor,
   MAX_READ
 };

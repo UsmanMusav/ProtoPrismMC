@@ -84,18 +84,18 @@ npm run preview    # сайт: http://localhost:4173/   демо лаунчер�
 
 Без установки Node.js — возьмите собранный файл:
 
-- **Windows 10/11 (x64):** `ProtoPrismMC-2.0.0-Setup.exe`
-- **Linux:** `ProtoPrismMC-2.0.0-Linux-x86_64.AppImage` (или `...-Linux-x86_64.tar.gz`)
-- **macOS 11+:** `ProtoPrismMC-2.0.0-macOS-arm64.dmg` / `...-macOS-x64.dmg`
+- **Windows 10/11 (x64):** `ProtoPrismMC-2.1.0-Setup.exe`
+- **Linux:** `ProtoPrismMC-2.1.0-Linux-x86_64.AppImage` (или `...-Linux-x86_64.tar.gz`)
+- **macOS 11+:** `ProtoPrismMC-2.1.0-macOS-arm64.dmg` / `...-macOS-x64.dmg`
 
 Источники файлов:
 
-1. **GitHub Releases** — тег `v2.0.0` (постоянные прямые ссылки вида
-   `https://github.com/<owner>/<repo>/releases/download/v2.0.0/<файл>`).
+1. **GitHub Releases** — тег `v2.1.0` (постоянные прямые ссылки вида
+   `https://github.com/<owner>/<repo>/releases/download/v2.1.0/<файл>`).
 2. **Actions → нужный запуск → Artifacts** — у каждого прогона CI, хранятся 90 дней.
 3. **Ночная сборка** — ручной запуск workflow создаёт/обновляет предварительный релиз `nightly`
    с файлами всех платформ:
-   `https://github.com/UsmanMusav/ProtoPrismMC/releases/download/nightly/ProtoPrismMC-2.0.0-Setup.exe`
+   `https://github.com/UsmanMusav/ProtoPrismMC/releases/download/nightly/ProtoPrismMC-2.1.0-Setup.exe`
    (аналогично `...-Linux-x86_64.AppImage`, `...-Linux-x64.tar.gz`, `...-macOS-arm64.dmg`).
    Сайт автоматически использует ночную сборку, если в обычных релизах нет файлов.
 
@@ -110,14 +110,24 @@ npm run dist:mac     # DMG
 Или отправьте тег — GitHub Actions соберёт все платформы и опубликует релиз:
 
 ```bash
-git tag v2.0.0 && git push origin v2.0.0
+git tag v2.1.0 && git push origin v2.1.0
+```
+
+Номер версии задаётся в одном месте — `package.json` (именно его читает
+лаунчер, сайт и имена файлов сборки). Поднять его по правилам semver и
+обновить копии в README/интерфейсе:
+
+```bash
+npm run version:patch   # 2.1.0 → 2.1.1
+npm run version:minor   # 2.1.0 → 2.2.0
+npm run version:major   # 2.1.0 → 3.0.0
 ```
 
 ## Тесты
 
 ```bash
-npm test          # 94 юнит-теста: аргументы, загрузки, авторизация, загрузчики, инстансы, зеркала, сайт, таймауты сети
-npm run test:ui   # 64 проверки интерфейса на jsdom с демо-бэкендом
+npm test          # 122 юнит-теста: аргументы, загрузки, авторизация, загрузчики, инстансы, версии, зеркала, сайт, таймауты сети
+npm run test:ui   # 70 проверок интерфейса на jsdom с демо-бэкендом
 npm run test:input # ввод в поля в настоящем браузере (нужен CHROME_PATH)
 npm run test:site # 37 проверок сайта: ОС, релизы, статистика, зеркало, отказы API, CSP
 npm run test:e2e  # полный цикл установки версии и спавна процесса

@@ -115,3 +115,28 @@ test('installModrinth скачивает ресурспак без зависи�
   assert.equal(fetchImpl.calls.length, 1, 'зависимости у ресурспака не запрашиваются');
   assert.ok(fs.existsSync(path.join(dir, 'resourcepacks', 'faithful.zip')));
 });
+
+test('list/toggle: ресурспаки .zip видны и отключаются как моды .jar', async () => {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-content-'));
+  const packDir = path.join(dir, 'resourcepacks');
+  fs.mkdirSync(packDir, { recursive: true });
+  fs.writeFileSync(path.join(packDir, 'faithful.zip'), 'zip');
+  fs.writeFileSync(path.join(packDir, 'old-pack.zip.disabled'), 'off');
+  fs.writeFileSync(path.join(packDir, 'notes.txt'), 'мусор не должен попасть в список');
+
+  const mods = new Mods({ dataDir: dir, fetchImpl: async () => jsonResponse({}) });
+  const files = await mods.list(packDir);
+  // Регрессия: раньше list() пускал только .jar — паки не отображались вообще.
+  assert.deepEqual(files.map((f) => [f.name, f.enabled]), [
+    ['faithful.zip', true],
+    ['old-pack.zip.disabled', false]
+  ]);
+
+  const toggled = await mods.toggle(packDir, 'faithful.zip');
+  assert.equal(toggled.name, 'faithful.zip.disabled');
+  const back = await mods.toggle(packDir, 'old-pack.zip.disabled');
+  assert.equal(back.name, 'old-pack.zip');
+});
