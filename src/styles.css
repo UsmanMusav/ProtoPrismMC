@@ -356,7 +356,8 @@ h3 { margin: 0; font-size: 15px; }
 /* ---------- Иконки сборок (как в Prism) ---------- */
 
 .icon-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 4px; }
-.icon-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Набор иконок большой (32+ из Prism) — прокручивается, чтобы модалка не росла. */
+.icon-grid { display: flex; flex-wrap: wrap; gap: 6px; max-height: 178px; overflow-y: auto; padding: 2px; margin: -2px; }
 .icon-cell {
   width: 34px; height: 34px; padding: 0;
   display: grid; place-items: center;
@@ -404,6 +405,25 @@ h3 { margin: 0; font-size: 15px; }
 .crash-more { margin-top: 8px; }
 .crash-more summary { cursor: pointer; font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); user-select: none; }
 .crash-more[open] summary { margin-bottom: 5px; }
+/* Выдержка из отчёта краша — тот же моно-блок, что и журнал. */
+.crash-excerpt { margin-top: 8px; }
+.crash-excerpt summary { cursor: pointer; font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); user-select: none; }
+.crash-excerpt[open] summary { margin-bottom: 5px; }
+.crash-excerpt pre {
+  margin: 0;
+  max-height: 150px;
+  overflow: auto;
+  background: #07090c;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #9fb0c7;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
 .crash-item { font-size: 12px; color: var(--muted); line-height: 1.45; margin-bottom: 5px; }
 .crash-item strong { display: block; color: var(--text); font-weight: 600; }
 .crash-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
@@ -709,6 +729,18 @@ select option { background: var(--panel-2); }
 
 /* ---------- Настройки ---------- */
 .settings-card { max-width: 780px; display: flex; flex-direction: column; }
+/* Настройки разбиты на блоки (Игра, Java, Моды, Приложение). */
+.settings-card + .settings-card { margin-top: 14px; }
+.settings-group {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 7px;
+  margin-bottom: 2px;
+}
 .settings-row {
   display: flex; align-items: center; justify-content: space-between; gap: 20px;
   padding: 14px 0; border-bottom: 1px solid var(--border);

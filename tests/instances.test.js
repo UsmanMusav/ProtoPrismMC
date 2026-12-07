@@ -162,3 +162,24 @@ test('иконка не принимает файл, который не явл�
   const html = Buffer.from('<html>не картинка</html>');
   await assert.rejects(() => instances.setIcon(instance.id, { data: html.toString('base64') }), /PNG, JPEG/);
 });
+
+test('старые имена иконок читаются через алиасы набора Prism', async () => {
+  const instances = makeInstances();
+  const instance = await instances.create({ name: 'Старая сборка', version: '1.21.4' });
+
+  // Новая установка старого имени сразу превращается в иконку Prism.
+  await instances.setIcon(instance.id, { preset: 'pickaxe' });
+  assert.equal((await instances.list())[0].icon, 'gear');
+  assert.match((await instances.list())[0].iconData, /^data:image\/svg\+xml/);
+
+  // Сборки, созданные до обновления, носят старое имя прямо в индексе —
+  // при чтении оно тоже мигрирует, а не откатывается на букву.
+  const index = JSON.parse(fs.readFileSync(instances.indexFile, 'utf8'));
+  index.instances.find((i) => i.id === instance.id).icon = 'nether';
+  fs.writeFileSync(instances.indexFile, JSON.stringify(index));
+  assert.equal((await instances.list())[0].icon, 'netherstar');
+
+  // Иконки Prism — настоящие SVG из репозитория, а не подделка 24×24.
+  const [listed] = await instances.list();
+  assert.match(listed.iconData, /data:image\/svg\+xml;base64,/);
+});

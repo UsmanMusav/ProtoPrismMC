@@ -29,10 +29,16 @@ test('ссылки на GitHub ведут в известные репозито
   assert.match(siteJs, /const REPO = 'UsmanMusav\/ProtoPrismMC'/);
 });
 
-test('копия иконки совпадает с assets/icon.png', () => {
-  const a = fs.readFileSync(path.join(root, 'assets/icon.png'));
+test('у сайта свежая копия иконки (квадрат ≤512, не старая серая)', () => {
   const b = fs.readFileSync(path.join(root, 'site/assets/icon.png'));
-  assert.ok(a.equals(b), 'иконку нужно скопировать: cp assets/icon.png site/assets/');
+  assert.equal(b.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'это должен быть PNG');
+  const width = b.readUInt32BE(16);
+  const height = b.readUInt32BE(20);
+  const colorType = b[25];
+  assert.equal(width, height, 'иконка должна быть квадратной');
+  assert.ok(width <= 512, 'для сайта — не больше 512px, иначе лишний вес');
+  // Старая иконка была чёрно-белой (color type 0) — новая обязана быть цветной.
+  assert.notEqual(colorType, 0, 'цветная иконка, а не серый скан');
 });
 
 test('hero-скриншот существует и является корректным SVG', () => {

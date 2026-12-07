@@ -39,6 +39,13 @@ const RULES = [
     fix: 'В настройках сборки нажмите «Авто»: лаунчер скачает и проверит Java сам.'
   },
   {
+    code: 'jvm-crash',
+    test: /A fatal error has been detected by the Java Runtime Environment|Internal Error \(ERROR_|hs_err_pid\d*|EXCEPTION_ACCESS_VIOLATION|The JVM process has crashed/i,
+    title: 'Java аварийно упала',
+    reason: 'JVM упала на системном уровне — это сбой драйвера, памяти или нативной библиотеки, а не обычная ошибка игры.',
+    fix: 'В отчёте выше будет блок «A fatal error» и файл hs_err_pid….log. Обновите драйвер видеокарты и Java; если падение повторяется при одном и том же действии — переустановите сборку.'
+  },
+  {
     code: 'out-of-memory',
     test: /java\.lang\.OutOfMemoryError|Java heap space|GC overhead limit exceeded/i,
     title: 'Не хватает оперативной памяти',
@@ -81,6 +88,13 @@ const RULES = [
     fix: 'Обновите драйвер видеокарты. На ноутбуках с двумя видеокартами запустите игру на дискретной. Если стоит шейдерный пак — попробуйте без него.'
   },
   {
+    code: 'natives',
+    test: /UnsatisfiedLinkError|no lwjgl in java\.library\.path|Failed to load the shared library|Unable to load library|error while loading shared libraries/i,
+    title: 'Не запускаются нативные библиотеки',
+    reason: 'Java не нашла файлы .dll/.so из папки natives: они не скачались или повреждены.',
+    fix: 'Запустите игру ещё раз — лаунчер докачает библиотеки. Если повторяется, откройте «Папка лаунчера» в настройках и удалите папку cache/natives, затем запустите сборку заново.'
+  },
+  {
     code: 'loader-missing',
     test: /Could not find or load main class|ClassNotFoundException: (net\.minecraft|net\.fabricmc|cpw\.mods|net\.neoforged)|NoClassDefFoundError: (net\/minecraft|net\/fabricmc|cpw\/mods)|unable to locate the game/i,
     title: 'Загрузчик установлен не полностью',
@@ -120,18 +134,24 @@ const RULES = [
 /** Человеческое описание кода выхода процесса. */
 function describeExit({ code, signal } = {}) {
   if (signal) return { code: String(signal), text: `процесс завершён сигналом ${signal}` };
-  if (code === 0) return { code: '0', text: 'игра закрылась нормально' };
-  if (code === 1) return { code: '1', text: 'Java завершилась с ошибкой (код 1)' };
-  if (code === -1073741819 || code === 3221225477) {
-    return { code: String(code), text: 'аварийное завершение (0xC0000005): чаще всего драйвер видеокарты или конфликт модов' };
+  // Windows отдаёт коды как беззнаковые DWORD: -1 приходит как 4294967295.
+  let normalized = Number(code);
+  if (Number.isFinite(normalized) && normalized > 0x7fffffff) normalized -= 0x100000000;
+  if (normalized === 0) return { code: '0', text: 'игра закрылась нормально' };
+  if (normalized === 1) return { code: '1', text: 'Java завершилась с ошибкой (код 1)' };
+  if (normalized === -1) {
+    return { code: '-1', text: 'завершилась с ошибкой (код -1) — точная причина в отчёте ниже' };
   }
-  if (code === -1073740791 || code === 3221226505) {
-    return { code: String(code), text: 'критическая ошибка Java (0xC0000409): обычно из-за модов или нехватки ОЗУ' };
+  if (normalized === -1073741819 || code === 3221225477) {
+    return { code: String(normalized), text: 'аварийное завершение (0xC0000005): чаще всего драйвер видеокарты или конфликт модов' };
   }
-  if (code === 134 || code === 139) {
-    return { code: String(code), text: 'аварийное завершение Java (SIGABRT/SIGSEGV)' };
+  if (normalized === -1073740791 || code === 3221226505) {
+    return { code: String(normalized), text: 'критическая ошибка Java (0xC0000409): обычно из-за модов или нехватки ОЗУ' };
   }
-  return { code: String(code), text: `код завершения ${code}` };
+  if (normalized === 134 || normalized === 139) {
+    return { code: String(normalized), text: 'аварийное завершение Java (SIGABRT/SIGSEGV)' };
+  }
+  return { code: String(normalized), text: `код завершения ${normalized}` };
 }
 
 /** Строки вокруг первого совпадения — чтобы в интерфейсе был контекст. */

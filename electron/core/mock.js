@@ -33,25 +33,23 @@ const SHADER_CATALOG = [
   { id: 'solas', name: 'Solas Shader', description: 'Лёгкие шейдеры для слабых видеокарт и ноутбуков.', downloads: 4300000, categories: ['low'], icon: '' }
 ];
 
-// Пресеты иконок повторяют electron/core/instances.js — демо должно выглядеть так же.
-const ICON_SVG = {
-  grass: '<rect width="24" height="24" rx="5" fill="#3b2f22"/><path d="M0 12h24v6H0z" fill="#5b4630"/><path d="M3 9l3-5 3 5 3-4 3 4 3-5 3 5z" fill="#3f9d63"/>',
-  pickaxe: '<rect width="24" height="24" rx="5" fill="#1f2a33"/><path d="M6 19l7-7" stroke="#c9d2d9" stroke-width="2.4" stroke-linecap="round"/><path d="M11 7c4-3 8-2 10 1-3-1-6 0-8 2z" fill="#8fa0ad"/>',
-  creeper: '<rect width="24" height="24" rx="5" fill="#1d3325"/><rect x="5" y="6" width="5" height="5" fill="#111"/><rect x="14" y="6" width="5" height="5" fill="#111"/><rect x="9" y="12" width="6" height="8" fill="#111"/>',
-  sword: '<rect width="24" height="24" rx="5" fill="#22262e"/><path d="M17 5l2 2-8 8-2-2z" fill="#dfe6ec"/><path d="M6 18l3-3 1 1-3 3z" fill="#3f9d63"/>',
-  chest: '<rect width="24" height="24" rx="5" fill="#231a12"/><rect x="4" y="8" width="16" height="10" rx="1.5" fill="#7a5230"/><rect x="4" y="8" width="16" height="3" fill="#945f38"/><rect x="10.5" y="12" width="3" height="4" rx="0.6" fill="#e2c15a"/>',
-  nether: '<rect width="24" height="24" rx="5" fill="#33161a"/><path d="M0 18l8-8 5 5 11-11v20z" fill="#7a2b28"/><circle cx="7" cy="6" r="2" fill="#e07a3a"/>',
-  end: '<rect width="24" height="24" rx="5" fill="#241a33"/><circle cx="12" cy="12" r="6" fill="#0f0b16" stroke="#a98bd8" stroke-width="1.6"/><circle cx="12" cy="12" r="2.4" fill="#c9b3f0"/>',
-  redstone: '<rect width="24" height="24" rx="5" fill="#2a1a1a"/><rect x="4" y="4" width="7" height="7" fill="#c0392b"/><rect x="13" y="13" width="7" height="7" fill="#c0392b"/><path d="M13 7.5h3.5v5" stroke="#c0392b" stroke-width="1.8" fill="none"/>'
-};
+// Иконки — те же, что в приложении: набор из Prism Launcher (preset-icons.js
+// подключается <script> до mock.js; в Node — обычный require).
+const ICON_SVG = (typeof window !== 'undefined' && window.PROTOPRISM_ICONS)
+  || (typeof require === 'function' ? require('./preset-icons') : {});
 const ICON_NAMES = Object.keys(ICON_SVG);
 // В браузере нет ни Buffer, ни btoa для кириллицы — кодируем адресом.
 function svgUrl(svg) {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 function demoIcon(name) {
-  if (!ICON_SVG[name]) return null;
-  return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">${ICON_SVG[name]}</svg>`);
+  const body = ICON_SVG[name];
+  if (!body) return null;
+  // Prism отдаёт готовый <svg>-документ, старые пресеты были «телом».
+  const svg = body.trim().startsWith('<svg')
+    ? body
+    : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">${body}</svg>`;
+  return svgUrl(svg);
 }
 const customIcons = {};
 
@@ -96,7 +94,7 @@ function createMock() {
 
   const instances = [
     { id: 'vanilla-1-21-5', name: 'Ванильная 1.21.5', version: '1.21.5', loader: 'vanilla', loaderVersion: '', icon: 'grass', modsCount: 0, memory: { ...memory }, playTimeMinutes: 0, lastPlayed: Date.now() - 1000 * 60 * 42, createdAt: Date.now() - 1000 * 60 * 60 * 24 * 6 },
-    { id: 'create-1-20-1', name: 'Create 1.20.1', version: '1.20.1', loader: 'forge', loaderVersion: '47.4.0', icon: 'pickaxe', modsCount: 3, memory: { ...memory }, playTimeMinutes: 320, lastPlayed: Date.now() - 1000 * 60 * 60 * 20, createdAt: Date.now() - 1000 * 60 * 60 * 24 * 14 },
+    { id: 'create-1-20-1', name: 'Create 1.20.1', version: '1.20.1', loader: 'forge', loaderVersion: '47.4.0', icon: 'gear', modsCount: 3, memory: { ...memory }, playTimeMinutes: 320, lastPlayed: Date.now() - 1000 * 60 * 60 * 20, createdAt: Date.now() - 1000 * 60 * 60 * 24 * 14 },
     { id: 'sodium-1-21-4', name: 'Sodium+', version: '1.21.4', loader: 'fabric', loaderVersion: '0.16.9', icon: 'creeper', modsCount: 5, memory: { min: '2G', max: '6G' }, playTimeMinutes: 62, lastPlayed: Date.now() - 1000 * 60 * 60 * 24 * 3, createdAt: Date.now() - 1000 * 60 * 60 * 24 * 30 }
   ];
 

@@ -132,3 +132,64 @@ test('отчёт краша и журнал читаются из папки с�
   const log = await readLogTail(dir);
   assert.match(log.text, /Caused by: boom/);
 });
+
+test('код 4294967295 — это -1 от Windows, а не мусорный код', () => {
+  const exit = describeExit({ code: 4294967295 });
+  assert.equal(exit.code, '-1');
+  assert.match(exit.text, /код -1/);
+  assert.ok(!/4294967295/.test(exit.text), 'в подсказке не должно быть DWORD-числа');
+
+  // Диагноз при этом считает запуск упавшим и нормализует текст.
+  const result = analyzeCrash({ log: '', crash: '', exitCode: 4294967295 });
+  assert.equal(result.crashed, true);
+  assert.match(result.exit.text, /код -1/);
+});
+
+test('авария JVM (fatal error / hs_err) распознаётся отдельным правилом', () => {
+  const result = analyzeCrash({
+    log: '',
+    crash: 'A fatal error has been detected by the Java Runtime Environment\n# C  [libclient.so+0x1234]\nSIGSEGV',
+    exitCode: 1
+  });
+  assert.equal(result.causes[0].code, 'jvm-crash');
+  assert.match(result.causes[0].reason, /системном уровне/);
+});
+
+test('битые нативные библиотеки не выдаются за падение модов', () => {
+  const result = analyzeCrash({
+    log: 'java.lang.UnsatisfiedLinkError: no lwjgl in java.library.path',
+    exitCode: 1
+  });
+  assert.equal(result.causes[0].code, 'natives');
+});
+
+test('в ванильной сборке причины «из-за мода» убираются, совет без модов', async () => {
+  const { Launcher } = require('../electron/core/launcher');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-vanilla-'));
+  fs.mkdirSync(path.join(dir, 'mods'));
+
+  const diagnosis = {
+    title: 'Конфликт модов (миксины)',
+    exit: { code: '-1', text: 'завершилась с ошибкой (код -1)' },
+    causes: [
+      { code: 'mixin', title: 'Конфликт модов (миксины)', reason: 'Миксины мешают.', fix: 'Отключите мод.' },
+      { code: 'unknown', title: 'Причина не распознана', reason: 'Что-то.', fix: 'Отключите моды по половине.' }
+    ]
+  };
+  await Launcher.prototype.dropModCausesIfVanilla(diagnosis, dir);
+  assert.equal(diagnosis.causes.length, 1);
+  assert.equal(diagnosis.causes[0].code, 'unknown');
+  assert.equal(diagnosis.title, 'Причина не распознана');
+  assert.ok(!/отключите мод/i.test(diagnosis.causes[0].fix), 'без модов этот совет бесполезен');
+  assert.match(diagnosis.causes[0].fix, /драйвер|Java/);
+
+  // А если моды есть — причина остаётся.
+  fs.writeFileSync(path.join(dir, 'mods', 'sodium.jar'), 'x');
+  const withMods = {
+    title: 'Конфликт модов (миксины)',
+    exit: { code: '1', text: 'код 1' },
+    causes: [{ code: 'mixin', title: 'Конфликт модов (миксины)', reason: 'Миксины мешают.', fix: 'Отключите мод.' }]
+  };
+  await Launcher.prototype.dropModCausesIfVanilla(withMods, dir);
+  assert.equal(withMods.causes[0].code, 'mixin');
+});

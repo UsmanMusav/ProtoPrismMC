@@ -11,29 +11,32 @@ const crypto = require('crypto');
 const { readJson, writeJson, fileExists } = require('./util');
 
 /**
- * Иконки сборок, как в Prism: набор готовых вариантов плюс своя картинка.
+ * Иконки сборок, как в Prism: открытый набор из самого Prism Launcher
+ * (launcher/resources/multimc/scalable/instances, SVG) плюс своя картинка.
  * Файл иконки лежит внутри папки сборки (`icon.<ext>`), а не отдельной базой,
  * поэтому переносится вместе с инстансом и не теряется при переустановке.
  */
-const ICON_PRESETS = ['grass', 'pickaxe', 'creeper', 'sword', 'chest', 'nether', 'end', 'redstone'];
+const PRESET_ICONS = require('./preset-icons');
+const ICON_PRESETS = Object.keys(PRESET_ICONS);
 const ICON_MAX_BYTES = 512 * 1024;
 
-/** Пресеты — маленькие SVG: их можно отдать в <img> и в data-URL, они весят ~300 байт. */
-const PRESET_SVG = {
-  grass: '<rect width="24" height="24" rx="5" fill="#3b2f22"/><path d="M0 12h24v6H0z" fill="#5b4630"/><path d="M3 9l3-5 3 5 3-4 3 4 3-5 3 5z" fill="#3f9d63"/>',
-  pickaxe: '<rect width="24" height="24" rx="5" fill="#1f2a33"/><path d="M6 19l7-7" stroke="#c9d2d9" stroke-width="2.4" stroke-linecap="round"/><path d="M11 7c4-3 8-2 10 1-3-1-6 0-8 2z" fill="#8fa0ad"/>',
-  creeper: '<rect width="24" height="24" rx="5" fill="#1d3325"/><rect x="5" y="6" width="5" height="5" fill="#111"/><rect x="14" y="6" width="5" height="5" fill="#111"/><rect x="9" y="12" width="6" height="8" fill="#111"/>',
-  sword: '<rect width="24" height="24" rx="5" fill="#22262e"/><path d="M17 5l2 2-8 8-2-2z" fill="#dfe6ec"/><path d="M6 18l3-3 1 1-3 3z" fill="#3f9d63"/>',
-  chest: '<rect width="24" height="24" rx="5" fill="#231a12"/><rect x="4" y="8" width="16" height="10" rx="1.5" fill="#7a5230"/><rect x="4" y="8" width="16" height="3" fill="#945f38"/><rect x="10.5" y="12" width="3" height="4" rx="0.6" fill="#e2c15a"/>',
-  nether: '<rect width="24" height="24" rx="5" fill="#33161a"/><path d="M0 18l8-8 5 5 11-11v20z" fill="#7a2b28"/><circle cx="7" cy="6" r="2" fill="#e07a3a"/>',
-  end: '<rect width="24" height="24" rx="5" fill="#241a33"/><circle cx="12" cy="12" r="6" fill="#0f0b16" stroke="#a98bd8" stroke-width="1.6"/><circle cx="12" cy="12" r="2.4" fill="#c9b3f0"/>',
-  redstone: '<rect width="24" height="24" rx="5" fill="#2a1a1a"/><rect x="4" y="4" width="7" height="7" fill="#c0392b"/><rect x="13" y="13" width="7" height="7" fill="#c0392b"/><path d="M13 7.5h3.5v5" stroke="#c0392b" stroke-width="1.8" fill="none"/>'
+/** Старые имена моих пресетов → иконки Prism: сборки, созданные раньше, не теряют картинку. */
+const ICON_ALIASES = {
+  pickaxe: 'gear',
+  sword: 'iron',
+  chest: 'gold',
+  nether: 'netherstar',
+  end: 'enderpearl',
+  redstone: 'flame'
 };
 
 function iconDataUrl(name) {
-  const body = PRESET_SVG[name];
+  const body = PRESET_ICONS[name];
   if (!body) return null;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">${body}</svg>`;
+  // Prism отдаёт готовый <svg>-документ; старые пресеты были «телом» без корня.
+  const svg = body.trim().startsWith('<svg')
+    ? body
+    : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">${body}</svg>`;
   return `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
 }
 
@@ -107,9 +110,10 @@ class Instances {
    * Своя картинка могла быть удалена — тогда откатываемся на букву.
    */
   async readIcon(instance) {
-    const choice = String((instance && instance.icon) || 'grass');
+    let choice = String((instance && instance.icon) || 'grass');
+    if (ICON_ALIASES[choice]) choice = ICON_ALIASES[choice];
     if (choice === 'letter') return 'letter';
-    if (PRESET_SVG[choice]) return choice;
+    if (PRESET_ICONS[choice]) return choice;
     const file = await this.iconFile(instance.id);
     return file ? 'custom' : 'letter';
   }
@@ -151,8 +155,9 @@ class Instances {
     if (!instance) throw new Error('Сборка не найдена');
 
     if (preset !== undefined) {
-      const name = String(preset || '');
-      if (name !== 'letter' && !PRESET_SVG[name]) throw new Error('Неизвестная иконка');
+      let name = String(preset || '');
+      if (ICON_ALIASES[name]) name = ICON_ALIASES[name];
+      if (name !== 'letter' && !PRESET_ICONS[name]) throw new Error('Неизвестная иконка');
       this.iconCache.delete(id);
       await this.removeIconFiles(id);
       await this.update(id, { icon: name });

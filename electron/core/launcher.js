@@ -511,7 +511,41 @@ class Launcher {
     diagnosis.reportPath = fresh ? report.path : null;
     diagnosis.reportName = fresh ? report.name : null;
     diagnosis.logPath = logTail ? logTail.path : null;
+    await this.dropModCausesIfVanilla(diagnosis, gameDir);
     return diagnosis;
+  }
+
+  /**
+   * Если в сборке нет модов, причины вида «из-за мода» — ложные, а советы
+   * «отключите мод» бесполезны: заменяем их честным объяснением.
+   * @param {object} diagnosis — мутирует на месте.
+   * @param {string} gameDir
+   */
+  async dropModCausesIfVanilla(diagnosis, gameDir) {
+    const modCodes = new Set(['mod-crash', 'mixin', 'duplicate-mod', 'mod-dependency', 'mod-version']);
+    const entries = await fsp
+      .readdir(path.join(gameDir, 'mods'))
+      .catch(() => []);
+    const hasMods = entries.some((n) => n.endsWith('.jar') || n.endsWith('.disabled'));
+    if (hasMods || !diagnosis.causes.length) return;
+    const kept = diagnosis.causes.filter((c) => !modCodes.has(c.code));
+    const vanillaUnknown = {
+      code: 'unknown',
+      title: 'Игра закрылась с ошибкой',
+      reason: `Причина не распознана автоматически: ${diagnosis.exit.text}. Модов в сборке нет — падение связано с игрой, Java или драйвером.`,
+      fix: 'Откройте отчёт краша: первая строка после «Caused by» и называет причину. Часто помогает обновить драйвер видеокарты или переустановить Java.'
+    };
+    if (kept.length === diagnosis.causes.length) {
+      // Модовых причин нет — но «неизвестная» всё равно советует отключать моды.
+      const unknown = kept.find((c) => c.code === 'unknown');
+      if (unknown) unknown.fix = vanillaUnknown.fix;
+      return;
+    }
+    diagnosis.causes = kept.length ? kept : [vanillaUnknown];
+    for (const cause of diagnosis.causes) {
+      if (cause.code === 'unknown') cause.fix = vanillaUnknown.fix;
+    }
+    diagnosis.title = diagnosis.causes[0].title;
   }
 
   kill() {

@@ -17,20 +17,21 @@ const APP_VERSION = require('../package.json').version;
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /**
- * Иконки сборок рисуем теми же мотивами, что и в приложении: квадрат-подложка
- * плюс простой рисунок. Скриншот должен совпадать с реальным экраном.
+ * Иконки сборок на скриншоте — те же файлы, что в приложении (набор из
+ * Prism Launcher). Встраиваем их как <image> со скруглением, как в интерфейсе.
  */
-const ICON_ART = {
-  grass: `<rect width="34" height="34" rx="8" fill="#3b2f22"/>
-    <rect y="17" width="34" height="9" fill="#5b4630"/>
-    <path d="M4 13l4-7 4 7 4-6 4 6 4-7 4 7z" fill="#3f9d63"/>`,
-  pickaxe: `<rect width="34" height="34" rx="8" fill="#1f2a33"/>
-    <path d="M9 27l10-10" stroke="#c9d2d9" stroke-width="3.2" stroke-linecap="round"/>
-    <path d="M16 10c5-4 11-3 14 2-4-2-9 0-11 3z" fill="#8fa0ad"/>`,
-  creeper: `<rect width="34" height="34" rx="8" fill="#1d3325"/>
-    <rect x="7" y="8" width="7" height="7" fill="#111"/><rect x="20" y="8" width="7" height="7" fill="#111"/>
-    <rect x="13" y="17" width="8" height="11" fill="#111"/>`
-};
+const PRESET_ICONS = require('../electron/core/preset-icons');
+
+function presetIcon(name, clipId) {
+  const body = PRESET_ICONS[name];
+  if (!body) return '';
+  const svg = body.trim().startsWith('<svg')
+    ? body
+    : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">${body}</svg>`;
+  const href = `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
+  return `<clipPath id="${clipId}"><rect width="34" height="34" rx="8"/></clipPath>
+    <image href="${href}" width="34" height="34" clip-path="url(#${clipId})"/>`;
+}
 
 const instances = [
   { name: 'Create 1.20.1', sub: '1.20.1 · Forge 47.4.0 · 12 модов', active: false, letter: 'C' },
@@ -91,13 +92,13 @@ const svg = `<?xml version="1.0" encoding="UTF-8"?>
 
     ${[
       ['grass', 'Ванильная 1.21.5', '1.21.5 · Vanilla', '0 мод.', false],
-      ['pickaxe', 'Create 1.20.1', '1.20.1 · Forge 47.4.0', '3 мод.', false],
+      ['gear', 'Create 1.20.1', '1.20.1 · Forge 47.4.0', '3 мод.', false],
       ['creeper', 'Sodium+', '1.21.4 · Fabric 0.16.9', '5 мод.', true]
     ]
       .map(([icon, name, sub, mods, selected], i) => {
         const y = 140 + i * 66;
         return `<rect x="272" y="${y}" width="618" height="58" rx="10" fill="${selected ? 'rgba(63,157,99,0.14)' : '#1e2128'}" stroke="${selected ? 'rgba(63,157,99,0.45)' : '#2c3038'}"/>
-    <g transform="translate(284 ${y + 12})">${ICON_ART[icon]}</g>
+    <g transform="translate(284 ${y + 12})">${presetIcon(icon, `clip-row-${i}`)}</g>
     <rect x="284" y="${y + 12}" width="34" height="34" rx="8" fill="none" stroke="${selected ? 'rgba(63,157,99,0.45)' : '#3a3f49'}"/>
     <text x="332" y="${y + 25}" font-family="Segoe UI, sans-serif" font-size="14" font-weight="600" fill="#e6e8ec">${name}</text>
     <text x="332" y="${y + 43}" font-family="Segoe UI, sans-serif" font-size="12" fill="#9aa1ad">${sub}</text>
@@ -108,8 +109,8 @@ const svg = `<?xml version="1.0" encoding="UTF-8"?>
       .join('\n    ')}
 
     <!-- Панель выбранной сборки -->
-    <rect x="906" y="140" width="342" height="404" rx="12" fill="#1e2128" stroke="#2c3038"/>
-    <g transform="translate(922 156) scale(1.176)">${ICON_ART.creeper}</g>
+    <rect x="906" y="140" width="342" height="438" rx="12" fill="#1e2128" stroke="#2c3038"/>
+    <g transform="translate(922 156) scale(1.176)">${presetIcon('creeper', 'clip-panel')}</g>
     <rect x="922" y="156" width="40" height="40" rx="9" fill="none" stroke="#3a3f49"/>
     <text x="974" y="170" font-family="Segoe UI, sans-serif" font-size="11" fill="#9aa1ad" letter-spacing="0.8">ВЫБРАННАЯ СБОРКА</text>
     <text x="974" y="190" font-family="Segoe UI, sans-serif" font-size="18" font-weight="600" fill="#e6e8ec">Sodium+</text>
@@ -124,12 +125,13 @@ const svg = `<?xml version="1.0" encoding="UTF-8"?>
       .join('\n    ')}
 
     <!-- Свойства -->
-    <rect x="922" y="250" width="310" height="136" rx="9" fill="#2c3038"/>
+    <rect x="922" y="250" width="310" height="170" rx="9" fill="#2c3038"/>
     ${[
       ['Версия', 'Minecraft 1.21.4'],
       ['Загрузчик', 'Fabric 0.16.9'],
       ['Контент', '5 модов'],
-      ['Последний запуск', '3 дня назад']
+      ['Последний запуск', '3 дня назад'],
+      ['Игровое время', '5 ч 20 мин']
     ]
       .map(([label, value], i) => {
         const y = 250 + i * 34;
@@ -140,18 +142,20 @@ const svg = `<?xml version="1.0" encoding="UTF-8"?>
       .join('\n    ')}
 
     <!-- Кнопки панели -->
-    <rect x="922" y="402" width="310" height="40" rx="9" fill="#3f9d63"/>
-    <text x="1077" y="427" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="14" font-weight="600" fill="#ffffff">▶  ИГРАТЬ</text>
-    <rect x="922" y="452" width="310" height="36" rx="9" fill="none" stroke="#3a3f49"/>
-    <text x="1077" y="475" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="13" fill="#e6e8ec">Папка сборки</text>
-    <text x="922" y="510" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">Готово к запуску</text>
-    <text x="922" y="532" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">Моды и ресурспаки</text>
-    <text x="1058" y="532" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">Настройки сборки</text>
+    <rect x="922" y="436" width="310" height="40" rx="9" fill="#3f9d63"/>
+    <text x="1077" y="461" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="14" font-weight="600" fill="#ffffff">▶  ИГРАТЬ</text>
+    <rect x="922" y="486" width="310" height="36" rx="9" fill="none" stroke="#3a3f49"/>
+    <text x="1077" y="509" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="13" fill="#e6e8ec">Папка сборки</text>
+    <text x="922" y="544" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">Готово к запуску</text>
+    <text x="922" y="566" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">Моды и ресурспаки</text>
+    <text x="1058" y="566" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">Настройки сборки</text>
+    <text x="922" y="588" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">Дублировать</text>
+    <text x="1018" y="588" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">Удалить</text>
 
     <!-- Журнал -->
-    <rect x="272" y="576" width="976" height="44" rx="10" fill="#1e2128" stroke="#2c3038"/>
-    <text x="296" y="603" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">Журнал запуска</text>
-    <text x="1224" y="603" text-anchor="end" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">▸</text>
+    <rect x="272" y="632" width="976" height="44" rx="10" fill="#1e2128" stroke="#2c3038"/>
+    <text x="296" y="659" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">Журнал запуска</text>
+    <text x="1224" y="659" text-anchor="end" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#9aa1ad">▸</text>
   </g>
 </svg>
 `;

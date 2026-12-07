@@ -104,7 +104,7 @@ function check(name, condition, extra = '') {
   check('есть вариант «своя картинка»', Boolean($('#icon-cell-custom')));
 
   const beforeIcon = $('.instance-card.selected .instance-icon img').getAttribute('src');
-  $('#icon-grid .icon-cell[data-icon="sword"]').click();
+  $('#icon-grid .icon-cell[data-icon="diamond"]').click();
   await sleep(200);
   const afterIcon = $('.instance-card.selected .instance-icon img').getAttribute('src');
   check('выбор иконки меняет картинку в списке', beforeIcon !== afterIcon);
@@ -130,11 +130,13 @@ function check(name, condition, extra = '') {
   window.protoprism.emitCrash({
     crashed: true,
     level: 'crash',
+    excerpt: 'Exception in thread "main" java.lang.BootstrapMethodError: пакет не найден',
     causes: [{ code: 'mixin', title: 'Конфликт модов (миксины)', reason: 'Моды мешают друг другу.', fix: 'Отключайте моды по половине.' }]
   });
   await sleep(150);
   check('карточка краша показывает причину', !$('#crash-card').hidden && $('#crash-title').textContent.includes('Конфликт'));
   check('в карточке есть что делать', $('#crash-fix').textContent.length > 0);
+  check('видна выдержка из отчёта краша', !$('#crash-excerpt-wrap').hidden && $('#crash-excerpt').textContent.includes('BootstrapMethodError'));
   $('#btn-crash-close').click();
   await sleep(100);
   check('карточку краша можно закрыть', $('#crash-card').hidden);
@@ -204,11 +206,17 @@ function check(name, condition, extra = '') {
   // Настройки
   window.document.querySelector('[data-page="settings"]').click();
   await sleep(100);
+  check('настройки разбиты на понятные блоки', $$('#page-settings .settings-card').length === 4 && $$('#page-settings .settings-group').length === 4);
+  check('переключатель «закрывать после запуска»', Boolean($('#set-close-on-play')));
+  check('у Java есть кнопка «Авто»', Boolean($('#btn-java-auto')));
+  check('ссылка на CurseForge-ключ', Boolean($('#link-curseforge')));
   check('настройки загружены', $('#set-mem-max').value === '4G', $('#set-mem-max').value);
   $('#set-mem-max').value = '6G';
+  $('#set-close-on-play').checked = true;
   $('#btn-save-settings').click();
   await sleep(400);
   check('настройки сохранены', $('#toast').textContent.includes('сохранены'), $('#toast').textContent);
+  check('сохранено закрытие лаунчера после запуска', (await window.protoprism.settings.get()).data.closeLauncherOnPlay === true);
 
   // Создание сборки: статус, таймер, успех
   {

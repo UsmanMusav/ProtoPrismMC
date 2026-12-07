@@ -119,6 +119,12 @@
               <p class="crash-reason" id="crash-reason"></p>
               <p class="crash-fix" id="crash-fix"></p>
               <div class="crash-extra" id="crash-extra" hidden></div>
+              <!-- Свежая выдержка из отчёта краша: когда ни одно правило не
+                   совпало, это единственный видимый след причины. -->
+              <details id="crash-excerpt-wrap" class="crash-excerpt" hidden>
+                <summary>Что записано в отчёте краша</summary>
+                <pre id="crash-excerpt" class="log-preview"></pre>
+              </details>
               <div class="crash-actions">
                 <button class="btn ghost" id="btn-crash-report" hidden>Открыть отчёт</button>
                 <button class="btn ghost" id="btn-crash-log">Журнал игры</button>
@@ -269,6 +275,8 @@
         </header>
 
         <div class="card settings-card">
+          <div class="settings-group">Игра</div>
+
           <div class="settings-row">
             <div>
               <div class="settings-title">Оперативная память</div>
@@ -283,17 +291,6 @@
 
           <div class="settings-row">
             <div>
-              <div class="settings-title">Java</div>
-              <div class="muted small">Пусто — лаунчер скачает нужную версию сам</div>
-            </div>
-            <div class="row">
-              <input class="input" id="set-java-path" placeholder="Автоматически" />
-              <button class="btn ghost" id="btn-select-java">Выбрать</button>
-            </div>
-          </div>
-
-          <div class="settings-row">
-            <div>
               <div class="settings-title">Снапшоты</div>
               <div class="muted small">Показывать тестовые версии Minecraft в списке</div>
             </div>
@@ -302,11 +299,53 @@
 
           <div class="settings-row">
             <div>
+              <div class="settings-title">Закрывать лаунчер после запуска</div>
+              <div class="muted small">Игра стартует — окно лаунчера закрывается и не занимает память</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="set-close-on-play" /><span class="slider"></span></label>
+          </div>
+        </div>
+
+        <div class="card settings-card">
+          <div class="settings-group">Java</div>
+
+          <div class="settings-row">
+            <div>
+              <div class="settings-title">Где установлена Java</div>
+              <div class="muted small">Пусто — лаунчер скачает нужную версию сам; «Авто» возвращает это поведение</div>
+            </div>
+            <div class="row">
+              <input class="input" id="set-java-path" placeholder="Автоматически" />
+              <button class="btn ghost" id="btn-select-java">Выбрать</button>
+              <button class="btn ghost" id="btn-java-auto">Авто</button>
+            </div>
+          </div>
+
+          <div class="settings-row">
+            <div>
               <div class="settings-title">Дополнительные JVM-аргументы</div>
-              <div class="muted small">Только если знаете, зачем</div>
+              <div class="muted small">Только если знаете, зачем — например -XX:+UseG1GC</div>
             </div>
             <input class="input" id="set-jvm-args" placeholder="-XX:+UseG1GC" />
           </div>
+        </div>
+
+        <div class="card settings-card">
+          <div class="settings-group">Моды</div>
+
+          <div class="settings-row">
+            <div>
+              <div class="settings-title">CurseForge API-ключ</div>
+              <div class="muted small">Без него поиск идёт только по Modrinth. Ключ бесплатный —
+                <a href="https://console.curseforge.com" id="link-curseforge" target="_blank" rel="noopener">получить на console.curseforge.com</a>
+              </div>
+            </div>
+            <input class="input" id="set-curseforge" placeholder="API-ключ" />
+          </div>
+        </div>
+
+        <div class="card settings-card">
+          <div class="settings-group">Приложение</div>
 
           <div class="settings-row">
             <div>
@@ -318,17 +357,14 @@
 
           <div class="settings-row">
             <div>
-              <div class="settings-title">CurseForge</div>
-              <div class="muted small">Нужен свой API-ключ, без него моды берутся с Modrinth</div>
+              <div class="settings-title">О приложении</div>
+              <div class="muted small">
+                ProtoPrismMC <b id="about-version">—</b> · Electron <b id="about-electron">—</b> ·
+                Node <b id="about-node">—</b> · процессор <b id="about-cpu">—</b>
+              </div>
             </div>
-            <input class="input" id="set-curseforge" placeholder="API-ключ" />
           </div>
         </div>
-
-        <p class="muted small about-line">
-          ProtoPrismMC <b id="about-version">—</b> · Electron <b id="about-electron">—</b> ·
-          Node <b id="about-node">—</b> · процессор <b id="about-cpu">—</b>
-        </p>
       </section>
     </main>
   </div>
@@ -397,6 +433,7 @@
 
   <!-- В браузерном предпросмотре этот файл создаёт демо-бэкенд window.protoprism;
        в Electron он безвреден (мост уже приходит из preload.js). -->
+  <script src="../electron/core/preset-icons.js"></script>
   <script src="../electron/core/mock.js"></script>
   <script src="renderer.js"></script>
 </body>

@@ -516,16 +516,40 @@ let editingId = null;
  */
 const iconState = { presets: [], data: {}, loaded: false };
 
-/** Подписи пресетов иконок: в подсказке не должно быть «grass». */
+/** Подписи пресетов иконок (набор Prism): в подсказке не должно быть «grass». */
 const ICON_TITLES = {
-  grass: 'Трава',
-  pickaxe: 'Кирка',
+  bee: 'Пчела',
+  bee_legacy: 'Пчела (старая)',
+  brick: 'Кирпич',
+  chicken: 'Курица',
   creeper: 'Крипер',
-  sword: 'Меч',
-  chest: 'Сундук',
-  nether: 'Нижний мир',
-  end: 'Энд',
-  redstone: 'Редстоун'
+  diamond: 'Алмаз',
+  dirt: 'Земля',
+  enderman: 'Эндермен',
+  enderpearl: 'Эндер-жемчуг',
+  fabricmc: 'Fabric',
+  flame: 'Пламя',
+  fox: 'Лиса',
+  fox_legacy: 'Лиса (старая)',
+  ftb_logo: 'FTB',
+  gear: 'Шестерёнка',
+  gold: 'Золото',
+  grass: 'Трава',
+  herobrine: 'Херобрин',
+  iron: 'Железо',
+  magitech: 'Magitech',
+  meat: 'Мясо',
+  modrinth: 'Modrinth',
+  neoforged: 'NeoForge',
+  netherstar: 'Звезда Нижнего мира',
+  planks: 'Доски',
+  prismlauncher: 'Prism',
+  quiltmc: 'Quilt',
+  skeleton: 'Скелет',
+  squarecreeper: 'Крипер 8×8',
+  steve: 'Стив',
+  stone: 'Камень',
+  tnt: 'TNT'
 };
 
 /** SVG пресета рисуем в CSS-маске? Нет — отдаём как <img>, проще и без сборки. */
@@ -1007,6 +1031,18 @@ function showCrash(diagnosis) {
     extra.innerHTML = '';
   }
 
+  // Выдержка из свежего отчёта: если правила не совпали, чаще всего причина
+  // видна именно здесь — показываем сразу, не заставляя открывать файл.
+  const excerptWrap = $('#crash-excerpt-wrap');
+  const excerpt = String(diagnosis.excerpt || '').trim();
+  if (excerptWrap) {
+    excerptWrap.hidden = !excerpt;
+    if (excerpt) {
+      $('#crash-excerpt').textContent = excerpt;
+      excerptWrap.open = true;
+    }
+  }
+
   $('#btn-crash-report').hidden = !diagnosis.reportPath;
   card.hidden = false;
   card.dataset.level = diagnosis.level || 'crash';
@@ -1375,6 +1411,7 @@ async function loadSettings() {
     $('#set-java-path').value = s.javaPath || '';
     $('#set-jvm-args').value = s.extraJvmArgs || '';
     $('#set-snapshots').checked = Boolean(s.showSnapshots);
+    $('#set-close-on-play').checked = Boolean(s.closeLauncherOnPlay);
     $('#set-curseforge').value = s.curseforgeApiKey || '';
   } catch (err) {
     console.warn(err);
@@ -1386,7 +1423,8 @@ $('#btn-save-settings').addEventListener('click', async () => {
     memory: { min: $('#set-mem-min').value.trim() || '1G', max: $('#set-mem-max').value.trim() || '4G' },
     javaPath: $('#set-java-path').value.trim(),
     extraJvmArgs: $('#set-jvm-args').value.trim(),
-    showSnapshots: $('#set-snapshots').checked
+    showSnapshots: $('#set-snapshots').checked,
+    closeLauncherOnPlay: $('#set-close-on-play').checked
   };
   try {
     await call(api.settings.set(patch));
@@ -1403,6 +1441,24 @@ $('#btn-select-java').addEventListener('click', async () => {
   try {
     const res = await call(api.app.selectJava());
     if (res.path) $('#set-java-path').value = res.path;
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+});
+
+// «Авто»: чистим путь — лаунчер снова сам подбирает и скачивает Java.
+$('#btn-java-auto').addEventListener('click', () => {
+  $('#set-java-path').value = '';
+  $('#set-java-path').focus();
+  toast('Java будет выбрана автоматически', 'success');
+});
+
+// Ссылка на получение CurseForge-ключа: в Electron внешние ссылки открываются
+// через мост, а не новым окном браузера.
+$('#link-curseforge').addEventListener('click', async (e) => {
+  e.preventDefault();
+  try {
+    await call(api.instances.openExternal('https://console.curseforge.com'));
   } catch (err) {
     toast(err.message, 'error');
   }
