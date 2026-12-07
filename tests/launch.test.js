@@ -203,7 +203,9 @@ test('launch спавнит процесс с собранными аргуме�
   await result.exit;
   await new Promise((resolve) => setTimeout(resolve, 30));
   assert.equal(started, true, 'игра определена как запущенная');
-  assert.deepEqual(exited, { code: 0, signal: null });
+  assert.equal(exited.code, 0);
+  assert.equal(exited.signal, null);
+  assert.equal(exited.diagnosis, null, 'штатный выход — без диагноза');
   assert.ok(logs.some((l) => l.includes('Setting user')));
   assert.equal(launcher.running, false);
 
@@ -237,5 +239,149 @@ test('dryRun не запускает процесс, но возвращает �
   assert.equal(result.dryRun, true);
   assert.ok(result.args.includes('-Xmx2G'));
   assert.equal(launcher.running, false);
+  server.close();
+});
+
+test('падение игры разбирается: причина, отчёт и хвост журнала', async () => {
+  const base = tmpDir();
+  const client = makeJar('client');
+  const { server, base: url } = await startServer({ '/client.jar': client });
+  const dirs = { cache: path.join(base, 'cache'), libraries: path.join(base, 'libs'), assets: path.join(base, 'assets') };
+  fs.mkdirSync(path.join(dirs.cache, 'versions', '1.20.1'), { recursive: true });
+  fs.writeFileSync(path.join(dirs.cache, 'versions', '1.20.1', '1.20.1.json'), JSON.stringify({
+    id: '1.20.1',
+    downloads: { client: { url: `${url}/client.jar`, sha1: sha1(client) } },
+    libraries: [],
+    arguments: { game: ['--username', '${auth_player_name}'], jvm: ['-cp', '${classpath}'] }
+  }));
+
+  const gameDir = path.join(base, 'game');
+  const fakeChild = () => {
+    const { EventEmitter } = require('events');
+    const child = new EventEmitter();
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+    child.pid = 4242;
+    child.kill = () => true;
+    setTimeout(() => {
+      // Игра успевает записать отчёт краша и падает с кодом 1.
+      fs.mkdirSync(path.join(gameDir, 'crash-reports'), { recursive: true });
+      fs.writeFileSync(
+        path.join(gameDir, 'crash-reports', 'crash-now-client.txt'),
+        '---- Minecraft Crash Report ----\nDescription: Initializing game\njava.lang.OutOfMemoryError: Java heap space'
+      );
+      fs.mkdirSync(path.join(gameDir, 'logs'), { recursive: true });
+      fs.writeFileSync(path.join(gameDir, 'logs', 'latest.log'), '[main/ERROR] java.lang.OutOfMemoryError: Java heap space\n');
+      child.stderr.emit('data', Buffer.from('Exception in thread "main" java.lang.OutOfMemoryError: Java heap space\n'));
+      child.emit('exit', 1, null);
+    }, 20);
+    return child;
+  };
+
+  const launcher = new Launcher({ dirs, fetchImpl: (t, o) => fetch(t, o), spawnImpl: () => fakeChild() });
+  const crashes = [];
+  const result = await launcher.launch({
+    versionRef: '1.20.1',
+    instance: { gameDir, memory: { min: '1G', max: '2G' } },
+    account: { username: 'Steve', uuid: 'c'.repeat(32), accessToken: 't', mode: 'offline' },
+    settings: { javaPath: '/java' },
+    onCrash: (diagnosis) => crashes.push(diagnosis)
+  });
+
+  const exit = await result.exit;
+  server.close();
+
+  assert.equal(exit.diagnosis.level, 'crash');
+  assert.equal(exit.diagnosis.causes[0].code, 'out-of-memory');
+  assert.match(exit.diagnosis.reportName, /crash-now-client\.txt/);
+  assert.match(exit.diagnosis.logPath, /latest\.log$/);
+  assert.equal(crashes.length, 1, 'событие падения отправлено один раз');
+  assert.ok(fs.existsSync(path.join(gameDir, 'eula.txt')), 'eula.txt создан заранее');
+});
+
+test('eula.txt создаётся даже без готовой папки игры', async () => {
+  const base = tmpDir();
+  const client = makeJar('client');
+  const { server, base: url } = await startServer({ '/client.jar': client });
+  const dirs = { cache: path.join(base, 'cache'), libraries: path.join(base, 'libs'), assets: path.join(base, 'assets') };
+  fs.mkdirSync(path.join(dirs.cache, 'versions', '1.20.1'), { recursive: true });
+  fs.writeFileSync(path.join(dirs.cache, 'versions', '1.20.1', '1.20.1.json'), JSON.stringify({
+    id: '1.20.1',
+    downloads: { client: { url: `${url}/client.jar`, sha1: sha1(client) } },
+    libraries: [],
+    arguments: { game: [], jvm: ['-cp', '${classpath}'] }
+  }));
+
+  const gameDir = path.join(base, 'deep', 'game');
+  const { EventEmitter } = require('events');
+  const launcher = new Launcher({
+    dirs,
+    fetchImpl: (t, o) => fetch(t, o),
+    spawnImpl: () => {
+      const child = new EventEmitter();
+      child.stdout = new EventEmitter();
+      child.stderr = new EventEmitter();
+      child.pid = 1;
+      child.kill = () => true;
+      setTimeout(() => child.emit('exit', 0, null), 10);
+      return child;
+    }
+  });
+
+  const result = await launcher.launch({
+    versionRef: '1.20.1',
+    instance: { gameDir, memory: { min: '1G', max: '2G' } },
+    account: { username: 'Steve', uuid: 'c'.repeat(32), accessToken: 't', mode: 'offline' },
+    settings: { javaPath: '/java' }
+  });
+  await result.exit;
+  server.close();
+  assert.equal(fs.readFileSync(path.join(gameDir, 'eula.txt'), 'utf8').trim(), 'eula=true');
+});
+
+test('слишком старая Java: запуск останавливается с понятным текстом', async () => {
+  const base = tmpDir();
+  const { server, base: url } = await startServer({});
+  const dirs = { cache: path.join(base, 'cache'), libraries: path.join(base, 'libs'), assets: path.join(base, 'assets') };
+  const javaPath = path.join(base, 'java');
+  fs.writeFileSync(javaPath, '#!/bin/sh');
+  fs.mkdirSync(path.join(dirs.cache, 'versions', '1.21.4'), { recursive: true });
+  fs.writeFileSync(path.join(dirs.cache, 'versions', '1.21.4', '1.21.4.json'), JSON.stringify({
+    id: '1.21.4',
+    javaVersion: { majorVersion: 21 },
+    downloads: {},
+    libraries: [],
+    arguments: { game: [], jvm: ['-cp', '${classpath}'] }
+  }));
+
+  const { EventEmitter } = require('events');
+  const launcher = new Launcher({
+    dirs,
+    fetchImpl: (t, o) => fetch(t, o),
+    spawnImpl: (cmd, args) => {
+      const child = new EventEmitter();
+      child.stdout = new EventEmitter();
+      child.stderr = new EventEmitter();
+      child.pid = 9;
+      child.kill = () => true;
+      if (args[0] === '-version') {
+        setTimeout(() => {
+          child.stderr.emit('data', Buffer.from('java version "1.8.0_411"\n'));
+          child.emit('exit', 0, null);
+        }, 5);
+      }
+      return child;
+    }
+  });
+
+  await assert.rejects(
+    () => launcher.prepare({
+      versionRef: '1.21.4',
+      instance: { gameDir: path.join(base, 'game'), memory: { min: '1G', max: '2G' } },
+      account: { username: 'Steve', uuid: 'c'.repeat(32), accessToken: 't', mode: 'offline' },
+      settings: { javaPath }
+    }),
+    /нужна Java 21/
+  );
   server.close();
 });

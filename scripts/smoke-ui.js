@@ -92,6 +92,42 @@ function check(name, condition, extra = '') {
   window.document.querySelector('[data-page="home"]').click();
   await sleep(60);
 
+  // Иконки сборок (как в Prism): пресеты, своя картинка, буква.
+  check('в списке видны иконки-картинки', $$('.instance-card .instance-icon img').length === 3, `${$$('.instance-card .instance-icon img').length}`);
+  check('иконка есть и в панели сборки', Boolean($('#active-instance-icon .detail-icon img')));
+  $('#btn-active-edit').click();
+  await sleep(300);
+  check('в настройках есть сетка иконок', $$('#icon-grid .icon-cell').length >= 9, `${$$('#icon-grid .icon-cell').length}`);
+  check('текущая иконка отмечена', $$('#icon-grid .icon-cell.selected').length === 1);
+  check('есть вариант «своя картинка»', Boolean($('#icon-cell-custom')));
+
+  const beforeIcon = $('.instance-card.selected .instance-icon img').getAttribute('src');
+  $('#icon-grid .icon-cell[data-icon="sword"]').click();
+  await sleep(200);
+  const afterIcon = $('.instance-card.selected .instance-icon img').getAttribute('src');
+  check('выбор иконки меняет картинку в списке', beforeIcon !== afterIcon);
+  check('выбранная иконка одна', $$('#icon-grid .icon-cell.selected').length === 1);
+
+  $('#btn-icon-custom').click();
+  await sleep(200);
+  check('своя картинка применяется', Boolean($('#icon-cell-custom.selected')));
+  window.document.querySelector('#btn-edit-cancel').click();
+  await sleep(100);
+
+  // Диагностика падения: карточка скрыта, пока игра не упала.
+  check('карточка краша скрыта при запуске', $('#crash-card').hidden);
+  window.protoprism.emitCrash({
+    crashed: true,
+    level: 'crash',
+    causes: [{ code: 'mixin', title: 'Конфликт модов (миксины)', reason: 'Моды мешают друг другу.', fix: 'Отключайте моды по половине.' }]
+  });
+  await sleep(150);
+  check('карточка краша показывает причину', !$('#crash-card').hidden && $('#crash-title').textContent.includes('Конфликт'));
+  check('в карточке есть что делать', $('#crash-fix').textContent.length > 0);
+  $('#btn-crash-close').click();
+  await sleep(100);
+  check('карточку краша можно закрыть', $('#crash-card').hidden);
+
   // Аккаунты
   check('аккаунт подставлен в сайдбар', $('#sidebar-name').textContent === 'ProtoPrism', $('#sidebar-name').textContent);
   window.document.querySelector('#sidebar-switch').click();

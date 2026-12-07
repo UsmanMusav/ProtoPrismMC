@@ -42,6 +42,21 @@ function logLine(line, cls = '') {
   consoleEl.scrollTop = consoleEl.scrollHeight;
 }
 
+/**
+ * Иконка сборки: готовая картинка (пресет или своя), если она есть,
+ * иначе — первая буква названия. Пресеты приходят из бэкенда как data-URL.
+ */
+function instanceIconHtml(instance, { className = 'instance-icon', letterTarget = '' } = {}) {
+  if (!instance) return `<div class="${className}">?</div>`;
+  const src = instance.iconData;
+  if (src) {
+    return `<div class="${className} has-image"><img src="${escapeHtml(src)}" alt="" draggable="false" /></div>`;
+  }
+  const letter = escapeHtml(String(instance.name || '?').slice(0, 1).toUpperCase());
+  const idAttr = letterTarget ? ` id="${letterTarget}"` : '';
+  return `<div class="${className}"${idAttr}>${letter}</div>`;
+}
+
 async function call(promise, fallbackError = 'Неизвестная ошибка') {
   const res = await promise;
   if (!res || res.ok === false) {
@@ -290,7 +305,8 @@ function renderHero() {
     $('#active-instance-name').textContent = instance.name;
     $('#active-instance-chips').innerHTML = instanceChips(instance);
     $('#home-subtitle').textContent = `Minecraft ${instance.version} · ${loaderLabel(instance.loader)}`;
-    $('#active-instance-letter').textContent = instance.name.slice(0, 1).toUpperCase();
+    const activeIcon = $('#active-instance-icon');
+    activeIcon.innerHTML = instanceIconHtml(instance, { className: 'detail-icon', letterTarget: 'active-instance-letter' });
 
     $('#active-version').textContent = `Minecraft ${instance.version}`;
     $('#active-loader').textContent = `${loaderLabel(instance.loader)}${instance.loaderVersion ? ` ${instance.loaderVersion}` : ''}`;
@@ -306,7 +322,8 @@ function renderHero() {
   } else {
     $('#active-instance-name').textContent = 'Сборок пока нет';
     $('#active-instance-chips').innerHTML = '';
-    $('#active-instance-letter').textContent = '?';
+    const activeIcon = $('#active-instance-icon');
+    if (activeIcon) activeIcon.innerHTML = '<div class="detail-icon" id="active-instance-letter">?</div>';
     $('#home-subtitle').textContent = 'Создайте первую сборку';
     ['#active-version', '#active-loader', '#active-content', '#active-last-played'].forEach((sel) => {
       const el = $(sel);
@@ -334,7 +351,7 @@ function renderInstances() {
 
   grid.innerHTML = state.instances.map((instance) => `
     <div class="instance-card ${instance.id === state.activeInstanceId ? 'selected' : ''}" data-instance="${escapeHtml(instance.id)}" role="button" tabindex="0">
-      <div class="instance-icon">${escapeHtml(instance.name.slice(0, 1).toUpperCase())}</div>
+      ${instanceIconHtml(instance)}
       <div class="instance-info">
         <h3>${escapeHtml(instance.name)}</h3>
         <div class="instance-sub">${escapeHtml(instance.version)} · ${escapeHtml(loaderLabel(instance.loader))}${instance.loaderVersion ? ' ' + escapeHtml(instance.loaderVersion) : ''}</div>
@@ -461,10 +478,81 @@ async function loadInstances() {
 
 let editingId = null;
 
-function openEditInstance(id) {
+/* ---------------- Иконки сборок ---------------- */
+
+/**
+ * Набор иконок как в Prism: пресеты + своя картинка + буква. Список берём у
+ * бэкенда (в Electron это реальный набор, в демо — тот же), поэтому интерфейс
+ * не знает про конкретные картинки.
+ */
+const iconState = { presets: [], data: {}, loaded: false };
+
+/** SVG пресета рисуем в CSS-маске? Нет — отдаём как <img>, проще и без сборки. */
+function presetIconUrl(name) {
+  return iconState.data[name] || '';
+}
+
+async function loadIconPresets() {
+  if (iconState.loaded) return;
+  try {
+    const res = await call(api.instances.icons());
+    // Поддерживаем оба вида ответа: список имён (старый) и { presets, data }.
+    const presets = Array.isArray(res) ? res : (res && res.presets) || [];
+    iconState.presets = presets;
+    iconState.data = (res && res.data) || {};
+    iconState.loaded = true;
+  } catch {
+    iconState.presets = [];
+  }
+}
+
+function renderIconGrid(instance) {
+  const grid = $('#icon-grid');
+  if (!grid) return;
+  const chosen = instance ? instance.icon || 'grass' : 'grass';
+  const customData = iconState.customPreview;
+  const cells = [];
+
+  // Буква — тоже вариант: иногда картинка не нужна.
+  cells.push(`<button class="icon-cell ${chosen === 'letter' ? 'selected' : ''}" data-icon="letter" title="Первая буква названия">
+    <span class="icon-letter">${escapeHtml(String((instance && instance.name) || '?').slice(0, 1).toUpperCase())}</span>
+  </button>`);
+
+  for (const name of iconState.presets) {
+    const src = presetIconUrl(name);
+    cells.push(`<button class="icon-cell ${chosen === name ? 'selected' : ''}" data-icon="${escapeHtml(name)}" title="${escapeHtml(name)}">
+      ${src ? `<img src="${escapeHtml(src)}" alt="" draggable="false" />` : `<span class="icon-letter">${escapeHtml(name.slice(0, 1).toUpperCase())}</span>`}
+    </button>`);
+  }
+
+  cells.push(`<button class="icon-cell custom ${chosen === 'custom' ? 'selected' : ''}" id="icon-cell-custom" title="Своя картинка">
+    ${customData ? `<img src="${escapeHtml(customData)}" alt="" draggable="false" />` : '<span class="icon-letter">＋</span>'}
+  </button>`);
+
+  grid.innerHTML = cells.join('');
+  grid.querySelectorAll('[data-icon]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (!editingId) return;
+      try {
+        await call(api.instances.setIcon(editingId, btn.dataset.icon));
+        iconState.customPreview = null;
+        await loadInstances();
+        const updated = state.instances.find((i) => i.id === editingId);
+        if (updated) renderIconGrid(updated);
+      } catch (err) {
+        $('#edit-error').textContent = err.message;
+      }
+    });
+  });
+  grid.querySelector('#icon-cell-custom').addEventListener('click', pickCustomIcon);
+}
+
+async function openEditInstance(id) {
   const instance = state.instances.find((i) => i.id === id);
   if (!instance) return;
   editingId = id;
+  iconState.customPreview = instance.icon === 'custom' ? instance.iconData : null;
+  await loadIconPresets();
   $('#edit-name').value = instance.name;
   const max = instance.memory ? String(instance.memory.max) : '4G';
   const select = $('#edit-memory');
@@ -475,10 +563,28 @@ function openEditInstance(id) {
   $('#edit-hint').textContent = `${instance.version} · ${loaderLabel(instance.loader)}${instance.loaderVersion ? ' ' + instance.loaderVersion : ''}`;
   $('#btn-edit-reinstall').hidden = !instance.loader || instance.loader === 'vanilla';
   $('#edit-error').textContent = '';
+  renderIconGrid(instance);
   $('#modal-edit').hidden = false;
   $('#edit-name').focus();
   $('#edit-name').select();
 }
+
+/** Своя картинка: диалог открывает бэкенд (в демо — сразу подставляет пример). */
+async function pickCustomIcon() {
+  if (!editingId) return;
+  try {
+    const res = await call(api.instances.pickIcon(editingId));
+    if (res && res.canceled) return;
+    iconState.customPreview = (res && res.dataUrl) || null;
+    await loadInstances();
+    const updated = state.instances.find((i) => i.id === editingId);
+    if (updated) renderIconGrid(updated);
+  } catch (err) {
+    $('#edit-error').textContent = err.message;
+  }
+}
+
+$('#btn-icon-custom').addEventListener('click', pickCustomIcon);
 
 function closeEditModal() {
   editingId = null;
@@ -763,6 +869,10 @@ function updatePlayAvailability() {
   const playBtn = $('#btn-play');
   const hasInstance = Boolean(selectedInstanceId());
   playBtn.disabled = !hasInstance || state.loading;
+  // Пока открыта карточка падения, статус объясняет причину — не затираем её
+  // на «Готово к запуску» при каждой перерисовке списка сборок.
+  const crashCard = $('#crash-card');
+  if (crashCard && !crashCard.hidden) return;
   const launchStatus = $('#launch-status');
   if (!hasInstance) {
     launchStatus.textContent = 'Сначала создайте сборку';
@@ -782,6 +892,7 @@ async function play(instanceId) {
   $('#progress-fill').style.width = '0%';
   $('#progress-text').textContent = '0%';
   $('#launch-status').textContent = 'Проверяем аккаунт и файлы...';
+  hideCrash();
   logLine(`[launcher] Запуск сборки ${id}`);
 
   try {
@@ -809,6 +920,73 @@ async function play(instanceId) {
     if (!running) updatePlayAvailability();
   }
 }
+
+/* ---------------- Диагностика падений ---------------- */
+
+let lastCrash = null;
+
+/**
+ * Показывает причину падения по-человечески. Пустое место тут хуже всего:
+ * раньше игра просто «закрывалась», и было непонятно, что делать.
+ */
+function showCrash(diagnosis) {
+  const card = $('#crash-card');
+  if (!card) return;
+  if (!diagnosis || (!diagnosis.crashed && diagnosis.level !== 'warning' && diagnosis.level !== 'blocked')) {
+    card.hidden = true;
+    return;
+  }
+  const first = diagnosis.causes && diagnosis.causes[0];
+  lastCrash = diagnosis;
+  $('#crash-title').textContent = first ? first.title : 'Игра упала';
+  $('#crash-reason').textContent = first ? first.reason : 'Причина не распознана.';
+  $('#crash-fix').textContent = first ? first.fix : '';
+
+  // Остальные найденные причины — компактным списком, без простыни текста.
+  const extra = $('#crash-extra');
+  const others = (diagnosis.causes || []).slice(1);
+  if (others.length) {
+    // Свёрнуто: главная причина и что делать видны сразу, остальное — по клику,
+    // иначе карточка занимает весь экран и закрывает кнопки сборки.
+    extra.hidden = false;
+    extra.innerHTML = `<details class="crash-more">
+      <summary>Ещё возможные причины (${others.length})</summary>
+      ${others.map((cause) => `<div class="crash-item"><strong>${escapeHtml(cause.title)}</strong>${escapeHtml(cause.reason)}</div>`).join('')}
+    </details>`;
+  } else {
+    extra.hidden = true;
+    extra.innerHTML = '';
+  }
+
+  $('#btn-crash-report').hidden = !diagnosis.reportPath;
+  card.hidden = false;
+  card.dataset.level = diagnosis.level || 'crash';
+  // Панель может быть прокручена вверх — показываем причину целиком.
+  if (card.scrollIntoView) card.scrollIntoView({ block: 'nearest' });
+}
+
+function hideCrash() {
+  lastCrash = null;
+  const card = $('#crash-card');
+  if (card) card.hidden = true;
+}
+
+$('#btn-crash-close').addEventListener('click', hideCrash);
+$('#btn-crash-retry').addEventListener('click', () => play());
+$('#btn-crash-report').addEventListener('click', async () => {
+  try {
+    await call(api.app.openLog('report'));
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+});
+$('#btn-crash-log').addEventListener('click', async () => {
+  try {
+    await call(api.app.openLog('log'));
+  } catch (err) {
+    toast(err.message, 'error');
+  }
+});
 
 $('#btn-play').addEventListener('click', () => play());
 $('#btn-kill').addEventListener('click', async () => {
@@ -1242,6 +1420,12 @@ api.on('game-log', (data) => {
   }
 });
 
+api.on('game-crash', (data) => {
+  if (!data) return;
+  logLine(`[краш] ${data.title}`, 'err');
+  showCrash(data);
+});
+
 api.on('game-state', (data) => {
   const wrap = $('#progress-wrap');
   if (!data) return;
@@ -1266,8 +1450,16 @@ api.on('game-state', (data) => {
     $('#btn-kill').hidden = true;
     $('#btn-play-text').textContent = 'ИГРАТЬ';
     $('#btn-play').disabled = false;
-    $('#launch-status').textContent = data.error ? `Игра закрылась: ${data.error}` : 'Игра закрыта';
-    updatePlayAvailability();
+    if (data.diagnosis && data.diagnosis.crashed) {
+      showCrash(data.diagnosis);
+      // Статус ставим после updatePlayAvailability: он перезаписывает строку
+      // на «Готово к запуску», и причина падения терялась.
+      updatePlayAvailability();
+      $('#launch-status').textContent = `Игра упала: ${data.diagnosis.title}`;
+    } else {
+      updatePlayAvailability();
+      $('#launch-status').textContent = data.error ? `Игра закрылась: ${data.error}` : 'Игра закрыта';
+    }
     loadInstances();
   }
 });

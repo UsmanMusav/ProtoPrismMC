@@ -14,6 +14,22 @@ const OUT_PNG = path.join(OUT_DIR, 'hero-screenshot.png');
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+/**
+ * Иконки сборок рисуем теми же мотивами, что и в приложении: квадрат-подложка
+ * плюс простой рисунок. Скриншот должен совпадать с реальным экраном.
+ */
+const ICON_ART = {
+  grass: `<rect width="34" height="34" rx="8" fill="#3b2f22"/>
+    <rect y="17" width="34" height="9" fill="#5b4630"/>
+    <path d="M4 13l4-7 4 7 4-6 4 6 4-7 4 7z" fill="#3f9d63"/>`,
+  pickaxe: `<rect width="34" height="34" rx="8" fill="#1f2a33"/>
+    <path d="M9 27l10-10" stroke="#c9d2d9" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M16 10c5-4 11-3 14 2-4-2-9 0-11 3z" fill="#8fa0ad"/>`,
+  creeper: `<rect width="34" height="34" rx="8" fill="#1d3325"/>
+    <rect x="7" y="8" width="7" height="7" fill="#111"/><rect x="20" y="8" width="7" height="7" fill="#111"/>
+    <rect x="13" y="17" width="8" height="11" fill="#111"/>`
+};
+
 const instances = [
   { name: 'Create 1.20.1', sub: '1.20.1 · Forge 47.4.0 · 12 модов', active: false, letter: 'C' },
   { name: 'Sodium+', sub: '1.21.4 · Fabric 0.16.9 · 5 модов', active: true, letter: 'S' },
@@ -72,15 +88,15 @@ const svg = `<?xml version="1.0" encoding="UTF-8"?>
     <text x="905" y="124" text-anchor="end" font-family="Segoe UI, sans-serif" font-size="12" fill="#9aa1ad">3</text>
 
     ${[
-      ['В', 'Ванильная 1.21.5', '1.21.5 · Vanilla', '0 мод.', false],
-      ['C', 'Create 1.20.1', '1.20.1 · Forge 47.4.0', '3 мод.', false],
-      ['S', 'Sodium+', '1.21.4 · Fabric 0.16.9', '5 мод.', true]
+      ['grass', 'Ванильная 1.21.5', '1.21.5 · Vanilla', '0 мод.', false],
+      ['pickaxe', 'Create 1.20.1', '1.20.1 · Forge 47.4.0', '3 мод.', false],
+      ['creeper', 'Sodium+', '1.21.4 · Fabric 0.16.9', '5 мод.', true]
     ]
-      .map(([letter, name, sub, mods, selected], i) => {
+      .map(([icon, name, sub, mods, selected], i) => {
         const y = 140 + i * 66;
         return `<rect x="272" y="${y}" width="618" height="58" rx="10" fill="${selected ? 'rgba(63,157,99,0.14)' : '#1e2128'}" stroke="${selected ? 'rgba(63,157,99,0.45)' : '#2c3038'}"/>
-    <rect x="284" y="${y + 12}" width="34" height="34" rx="8" fill="#24272f" stroke="${selected ? 'rgba(63,157,99,0.45)' : '#3a3f49'}"/>
-    <text x="301" y="${y + 34}" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="14" font-weight="600" fill="${selected ? '#52b678' : '#e6e8ec'}">${letter}</text>
+    <g transform="translate(284 ${y + 12})">${ICON_ART[icon]}</g>
+    <rect x="284" y="${y + 12}" width="34" height="34" rx="8" fill="none" stroke="${selected ? 'rgba(63,157,99,0.45)' : '#3a3f49'}"/>
     <text x="332" y="${y + 25}" font-family="Segoe UI, sans-serif" font-size="14" font-weight="600" fill="#e6e8ec">${name}</text>
     <text x="332" y="${y + 43}" font-family="Segoe UI, sans-serif" font-size="12" fill="#9aa1ad">${sub}</text>
     <text x="790" y="${y + 34}" text-anchor="end" font-family="Segoe UI, sans-serif" font-size="12" fill="#9aa1ad">${mods}</text>
@@ -91,8 +107,8 @@ const svg = `<?xml version="1.0" encoding="UTF-8"?>
 
     <!-- Панель выбранной сборки -->
     <rect x="906" y="140" width="342" height="404" rx="12" fill="#1e2128" stroke="#2c3038"/>
-    <rect x="922" y="156" width="40" height="40" rx="9" fill="#24272f" stroke="#3a3f49"/>
-    <text x="942" y="181" text-anchor="middle" font-family="Segoe UI, sans-serif" font-size="16" font-weight="600" fill="#e6e8ec">S</text>
+    <g transform="translate(922 156) scale(1.176)">${ICON_ART.creeper}</g>
+    <rect x="922" y="156" width="40" height="40" rx="9" fill="none" stroke="#3a3f49"/>
     <text x="974" y="170" font-family="Segoe UI, sans-serif" font-size="11" fill="#9aa1ad" letter-spacing="0.8">ВЫБРАННАЯ СБОРКА</text>
     <text x="974" y="190" font-family="Segoe UI, sans-serif" font-size="18" font-weight="600" fill="#e6e8ec">Sodium+</text>
 

@@ -14,6 +14,7 @@ const { readJson, writeJson, fileExists, download, fetchWithTimeout, fetchFirst,
 const { candidates } = require('./mirrors');
 const { Versions } = require('./versions');
 const { buildJvmArgs, buildGameArgs, osName, hasClasspath } = require('./rules');
+const { analyzeCrash, latestCrashReport, readLogTail, javaMajorFromOutput, requiredJavaMajor } = require('./crash');
 
 const INJECTOR_FALLBACK = 'https://github.com/yushijinhun/authlib-injector/releases/download/v1.2.8/authlib-injector-1.2.8.jar';
 const PATCHED_LIBS = [
@@ -33,6 +34,19 @@ function mcAtMost(version, limit) {
   return true;
 }
 
+/**
+ * Уровень проблемы: `info` — обычный выход, `warning` — закрылась с ошибкой,
+ * но отчёта/причины нет, `crash` — есть отчёт краша, `blocked` — не дошло до
+ * игры (нет главного класса и т.п.).
+ */
+function classifyExit(diagnosis, { exitedCleanly = false, report = null } = {}) {
+  if (exitedCleanly && !diagnosis.causes.length) return 'info';
+  if (report) return 'crash';
+  if (diagnosis.causes.some((cause) => cause.code === 'loader-missing' || cause.code === 'java-version')) return 'blocked';
+  if (diagnosis.crashed) return 'warning';
+  return 'info';
+}
+
 class Launcher {
   constructor({ dirs, fetchImpl = fetch, spawnImpl = nodeSpawn, resourcesBase }) {
     this.dirs = dirs;
@@ -47,6 +61,8 @@ class Launcher {
       ...(resourcesBase ? { resourcesBase } : {})
     });
     this.process = null;
+    // Журнал последнего запуска: нужен, чтобы объяснить падение после выхода.
+    this.lastRun = null;
   }
 
   versionDir(id) {
@@ -222,15 +238,27 @@ class Launcher {
       auth_client_token: account.clientToken || ''
     };
 
-    // Java
+    // Java: мажорная версия из профиля, а для старых версий — по номеру игры.
+    // Иначе на 1.12.2 подставлялась Java 8 «по умолчанию» неверно, а на 1.21
+    // с системной Java 8 игра падала с UnsupportedClassVersionError.
+    const javaMajor = requiredJavaMajor(profile) || Number(Versions.javaMajor(profile)) || 8;
     let javaPath = settings.javaPath || null;
     if (!javaPath) {
-      const major = (profile.javaVersion && profile.javaVersion.majorVersion) || (Versions.javaMajor(profile));
-      javaPath = await this.downloads.ensureJava(String(major), {
+      javaPath = await this.downloads.ensureJava(String(javaMajor), {
         runtimeDir: path.join(this.dirs.cache, 'java'),
         onProgress,
         signal
       });
+    } else if (await fileExists(javaPath)) {
+      // Своя Java: проверяем версию. Если файла нет — не выдумываем причину,
+      // настоящая ошибка придёт от spawn при запуске.
+      const actual = await this.javaVersion(javaPath);
+      if (actual.major !== null && actual.major < javaMajor) {
+        throw new Error(
+          `Этой сборке нужна Java ${javaMajor} или новее, а выбрана Java ${actual.major}. ` +
+            'В настройках сборки нажмите «Авто» — лаунчер скачает подходящую версию.'
+        );
+      }
     }
 
     // Главный класс лежит в jar'ах загрузчика. Если jar нет или он битый
@@ -295,6 +323,7 @@ class Launcher {
       command: javaPath,
       args: fullArgs,
       cwd: gameDir,
+      javaMajor,
       profile,
       clientJar,
       classpath: ensured.classpath,
@@ -337,6 +366,33 @@ class Launcher {
     }
   }
 
+  /**
+   * Мажорная версия Java по пути к исполняемому файлу.
+   * @returns {Promise<{major:number|null, raw:string}>}
+   */
+  javaVersion(javaPath) {
+    return new Promise((resolve) => {
+      let output = '';
+      let child;
+      try {
+        child = this.spawnImpl(javaPath, ['-version'], { windowsHide: true });
+      } catch (err) {
+        resolve({ major: null, raw: err.message });
+        return;
+      }
+      const collect = (chunk) => {
+        output += chunk.toString('utf8');
+      };
+      if (child.stdout) child.stdout.on('data', collect);
+      if (child.stderr) child.stderr.on('data', collect); // java -version пишет в stderr
+      const finish = () => resolve({ major: javaMajorFromOutput(output), raw: output.trim() });
+      child.on('error', () => resolve({ major: null, raw: 'Java не запустилась' }));
+      child.on('exit', finish);
+      // Зависшая Java не должна держать запуск: через 10 с отвечаем «неизвестно».
+      setTimeout(() => resolve({ major: javaMajorFromOutput(output), raw: output.trim() }), 10000).unref?.();
+    });
+  }
+
   /** Спавн процесса игры. */
   async launch(options) {
     if (this.process) throw new Error('Игра уже запущена');
@@ -357,6 +413,11 @@ class Launcher {
       return { ...prepared, dryRun: true };
     }
 
+    // eula.txt: без согласия игра закрывается сразу после заставки, и это
+    // выглядит как «ничего не произошло». Создаём файл заранее.
+    await fsp.mkdir(prepared.cwd, { recursive: true }).catch(() => {});
+    await fsp.writeFile(path.join(prepared.cwd, 'eula.txt'), 'eula=true\n').catch(() => {});
+
     log(`Запуск: ${prepared.command} ${prepared.args.join(' ')}`);
     const child = this.spawnImpl(prepared.command, prepared.args, {
       cwd: prepared.cwd,
@@ -366,7 +427,13 @@ class Launcher {
     this.process = child;
 
     let running = false;
+    // Последние строки вывода держим в памяти: именно по ним объясняем краш.
+    const tail = [];
+    const runInfo = { startedAt: Date.now(), gameDir: prepared.cwd, tail, exitCode: null, signal: null };
+    this.lastRun = runInfo;
     const handleLine = (line) => {
+      tail.push(line);
+      if (tail.length > 400) tail.shift();
       log(line);
       if (!running && /(Setting user|LWJGL|Backend library|SoundEngine|Created:|OpenAL initialized)/i.test(line)) {
         running = true;
@@ -393,17 +460,53 @@ class Launcher {
     const exit = new Promise((resolve) => {
       child.on('error', (err) => {
         this.process = null;
+        runInfo.exitCode = null;
         options.onExit && options.onExit({ error: err, code: null });
         resolve({ error: err });
       });
-      child.on('exit', (code, signal) => {
+      child.on('exit', async (code, signal) => {
         this.process = null;
-        options.onExit && options.onExit({ code, signal });
-        resolve({ code, signal });
+        runInfo.exitCode = code;
+        runInfo.signal = signal;
+        // Разбор падения: crash-report важнее хвоста stdout.
+        const diagnosis = await this.explainCrash(runInfo, code).catch(() => null);
+        if (diagnosis && diagnosis.crashed && options.onCrash) options.onCrash(diagnosis);
+        options.onExit && options.onExit({ code, signal, diagnosis });
+        resolve({ code, signal, diagnosis });
       });
     });
 
     return { pid: child.pid, exit, prepared };
+  }
+
+  /**
+   * Объясняет падение: берёт отчёт краша (если игра успела его записать),
+   * хвост журнала и вывод процесса.
+   * @returns {Promise<object|null>} null, если игра закрылась штатно
+   */
+  async explainCrash(runInfo, exitCode) {
+    const gameDir = (runInfo && runInfo.gameDir) || (this.lastRun && this.lastRun.gameDir);
+    if (!gameDir) return null;
+    const exitedCleanly = exitCode === 0 && !(runInfo && runInfo.signal);
+    const report = await latestCrashReport(gameDir).catch(() => null);
+    const logTail = await readLogTail(gameDir).catch(() => null);
+    const stdoutTail = (runInfo && runInfo.tail ? runInfo.tail : []).join('\n');
+
+    // Отчёт, записанный до запуска, не относится к этому падению.
+    const fresh = report && (!runInfo || !runInfo.startedAt || report.mtime >= runInfo.startedAt - 5000);
+    if (!fresh && exitedCleanly) return null;
+
+    const diagnosis = analyzeCrash({
+      log: [logTail ? logTail.text : '', stdoutTail].filter(Boolean).join('\n'),
+      crash: fresh ? report.text : '',
+      exitCode,
+      signal: runInfo ? runInfo.signal : null
+    });
+    diagnosis.level = classifyExit(diagnosis, { exitedCleanly, report: fresh ? report : null });
+    diagnosis.reportPath = fresh ? report.path : null;
+    diagnosis.reportName = fresh ? report.name : null;
+    diagnosis.logPath = logTail ? logTail.path : null;
+    return diagnosis;
   }
 
   kill() {
@@ -417,4 +520,4 @@ class Launcher {
   }
 }
 
-module.exports = { Launcher, mcAtMost, PATCHED_LIBS, INJECTOR_FALLBACK };
+module.exports = { Launcher, mcAtMost, PATCHED_LIBS, INJECTOR_FALLBACK, classifyExit };

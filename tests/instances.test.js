@@ -105,3 +105,46 @@ test('Settings: значения по умолчанию, частичное о�
   const reread = await new Settings({ dataDir: dir }).get();
   assert.equal(reread.memory.max, '8G');
 });
+
+test('иконка по умолчанию — пресет, а не буква', async () => {
+  const instances = makeInstances();
+  const instance = await instances.create({ name: 'Иконки', version: '1.21.4' });
+  const [listed] = await instances.list();
+  assert.equal(listed.icon, 'grass');
+  assert.match(listed.iconData, /^data:image\/svg\+xml/);
+  assert.equal(instance.icon, 'grass');
+});
+
+test('пресет иконки меняется и проверяется', async () => {
+  const instances = makeInstances();
+  const instance = await instances.create({ name: 'Сборка', version: '1.21.4' });
+  await instances.setIcon(instance.id, { preset: 'creeper' });
+  assert.equal((await instances.list())[0].icon, 'creeper');
+  await instances.setIcon(instance.id, { preset: 'letter' });
+  assert.equal((await instances.list())[0].icon, 'letter');
+  assert.equal((await instances.list())[0].iconData, null);
+  await assert.rejects(() => instances.setIcon(instance.id, { preset: 'nope' }), /Неизвестная иконка/);
+});
+
+test('своя картинка сохраняется файлом и переживает перезапуск', async () => {
+  const instances = makeInstances();
+  const instance = await instances.create({ name: 'Своя', version: '1.21.4' });
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+  const result = await instances.setIcon(instance.id, { data: png.toString('base64') });
+  assert.equal(result.icon, 'custom');
+  assert.match(result.dataUrl, /^data:image\/png;base64,/);
+
+  const [listed] = await instances.list();
+  assert.equal(listed.icon, 'custom');
+  // Своя картинка приходит в списке как data-URL, иначе после перезагрузки
+  // интерфейса вместо иконки была бы буква.
+  assert.match(listed.iconData, /^data:image\/png;base64,iVBOR/);
+  assert.ok(fs.existsSync(path.join(instances.instanceDir(instance.id), 'icon.png')));
+});
+
+test('иконка не принимает файл, который не является картинкой', async () => {
+  const instances = makeInstances();
+  const instance = await instances.create({ name: 'Битая', version: '1.21.4' });
+  const html = Buffer.from('<html>не картинка</html>');
+  await assert.rejects(() => instances.setIcon(instance.id, { data: html.toString('base64') }), /PNG, JPEG/);
+});

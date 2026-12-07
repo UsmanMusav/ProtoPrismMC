@@ -65,7 +65,7 @@
           <!-- Панель выбранной сборки -->
           <aside class="detail-panel" id="active-panel">
             <div class="detail-head">
-              <div class="detail-icon" id="active-instance-letter">?</div>
+              <div class="detail-icon-slot" id="active-instance-icon"><div class="detail-icon" id="active-instance-letter">?</div></div>
               <div class="detail-title">
                 <div class="play-label">Выбранная сборка</div>
                 <h2 id="active-instance-name">Сборок пока нет</h2>
@@ -104,6 +104,23 @@
               <div class="progress-text" id="progress-text">0%</div>
             </div>
             <span class="launch-status" id="launch-status">Выберите сборку</span>
+
+            <!-- Диагностика падения: заполняется, только когда игра упала. -->
+            <div class="crash-card" id="crash-card" hidden>
+              <div class="crash-head">
+                <span class="crash-mark">!</span>
+                <h3 id="crash-title">Игра упала</h3>
+                <button class="crash-close" id="btn-crash-close" title="Скрыть">×</button>
+              </div>
+              <p class="crash-reason" id="crash-reason"></p>
+              <p class="crash-fix" id="crash-fix"></p>
+              <div class="crash-extra" id="crash-extra" hidden></div>
+              <div class="crash-actions">
+                <button class="btn ghost" id="btn-crash-report" hidden>Открыть отчёт</button>
+                <button class="btn ghost" id="btn-crash-log">Журнал игры</button>
+                <button class="btn ghost" id="btn-crash-retry">Запустить снова</button>
+              </div>
+            </div>
 
             <div class="detail-links">
               <button class="link" id="btn-active-mods">Моды и ресурспаки</button>
@@ -350,6 +367,11 @@
       <h2>Настройки сборки</h2>
       <label class="field-label">Название</label>
       <input class="input" id="edit-name" placeholder="Название сборки" />
+      <label class="field-label">Иконка</label>
+      <div class="icon-picker">
+        <div class="icon-grid" id="icon-grid"></div>
+        <button class="btn ghost icon-custom" id="btn-icon-custom">Своя картинка…</button>
+      </div>
       <label class="field-label">Максимум ОЗУ</label>
       <select class="select" id="edit-memory">
         <option>2G</option><option>3G</option><option>4G</option><option>6G</option><option>8G</option><option>10G</option><option>12G</option>

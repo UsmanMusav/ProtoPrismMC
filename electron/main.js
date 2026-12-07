@@ -13,7 +13,9 @@ const { Launcher } = require('./core/launcher');
 const { Mods } = require('./core/mods');
 const { Instances } = require('./core/instances');
 const { Settings } = require('./core/settings');
-const { download, readJson } = require('./core/util');
+const { download, readJson, fileExists } = require('./core/util');
+const { ICON_PRESETS, ICON_MAX_BYTES, iconDataUrl } = require('./core/instances');
+const { latestCrashReport } = require('./core/crash');
 
 const isDev = process.argv.includes('--dev') || !app.isPackaged;
 let mainWindow = null;
@@ -156,6 +158,35 @@ handle('instances:create', async (data) => instances.create(data || {}));
 handle('instances:update', async ({ id, patch }) => instances.update(id, patch || {}));
 handle('instances:remove', async ({ id, opts }) => instances.remove(id, opts || {}));
 handle('instances:duplicate', async ({ id, name }) => instances.duplicate(id, name));
+// Иконка сборки: пресет из набора Prism-подобных или своя картинка.
+// Картинку читаем здесь, чтобы рендерер не получал доступ к файловой системе.
+handle('instances:icons', async () => ({
+  presets: ICON_PRESETS,
+  data: Object.fromEntries(ICON_PRESETS.map((name) => [name, iconDataUrl(name)]))
+}));
+handle('instances:setIcon', async ({ id, preset }) => instances.setIcon(id, { preset }));
+handle('instances:pickIcon', async (id) => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    properties: ['openFile'],
+    filters: [{ name: 'Картинки', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp'] }]
+  });
+  if (result.canceled || !result.filePaths[0]) return { canceled: true };
+  const file = result.filePaths[0];
+  const stat = await fsp.stat(file).catch(() => null);
+  if (!stat) throw new Error('Файл не найден');
+  if (stat.size > ICON_MAX_BYTES) throw new Error('Иконка больше 512 КБ — выберите картинку поменьше');
+  const buffer = await fsp.readFile(file);
+  return instances.setIcon(id, { data: buffer.toString('base64') });
+});
+handle('instances:iconData', async (id) => {
+  const file = await instances.iconFile(id);
+  if (!file) return { dataUrl: null };
+  const buffer = await fsp.readFile(file).catch(() => null);
+  if (!buffer) return { dataUrl: null };
+  const ext = path.extname(file).slice(1).toLowerCase();
+  const mime = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : ext === 'gif' ? 'image/gif' : 'image/jpeg';
+  return { dataUrl: `data:${mime};base64,${buffer.toString('base64')}` };
+});
 handle('instances:openFolder', async (id) => {
   const dir = instances.gameDir(id);
   await shell.openPath(dir);
@@ -320,6 +351,28 @@ handle('app:selectFolder', async () => {
   const result = await dialog.showOpenDialog(mainWindow, { properties: ['openDirectory', 'createDirectory'] });
   return { path: result.canceled ? null : result.filePaths[0] };
 });
+// Открыть отчёт краша / журнал последней игры в системном просмотрщике.
+handle('app:openLog', async (kind) => {
+  const dir = lastGameDir;
+  if (!dir) throw new Error('Игра ещё не запускалась');
+  if (kind === 'folder') {
+    const error = await shell.openPath(path.join(dir, 'crash-reports'));
+    if (error) await shell.openPath(dir);
+    return { ok: true };
+  }
+  if (kind === 'report') {
+    const report = await latestCrashReport(dir).catch(() => null);
+    if (!report) throw new Error('Отчёт краша не найден');
+    const error = await shell.openPath(report.path);
+    if (error) throw new Error(error);
+    return { ok: true, path: report.path };
+  }
+  const log = path.join(dir, 'logs', 'latest.log');
+  if (!(await fileExists(log))) throw new Error('Журнал игры не найден');
+  const error = await shell.openPath(log);
+  if (error) throw new Error(error);
+  return { ok: true, path: log };
+});
 handle('app:selectJava', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
     properties: ['openFile'],
@@ -335,6 +388,8 @@ handle('app:openExternal', async (url) => {
 
 // ---------- Запуск игры ----------
 let gameStartedAt = null;
+// Папка последнего запуска: из неё берём crash-reports и latest.log.
+let lastGameDir = null;
 
 async function buildLaunchContext(payload) {
   const { instanceId } = payload || {};
@@ -405,6 +460,7 @@ async function startGame(payload) {
   const { instance, account, config, versionRef, instanceId } = await buildLaunchContext(payload);
   if (launcher.running) throw new Error('Игра уже запущена');
 
+  lastGameDir = instances.gameDir(instance.id);
   emit('game-state', { state: 'preparing' });
   gameStartedAt = Date.now();
 
@@ -445,11 +501,17 @@ async function startGame(payload) {
     dryRun: Boolean(payload && payload.dryRun),
     onLog: (line) => emit('game-log', { line }),
     onStarted: () => emit('game-state', { state: 'running', pid }),
-    onExit: async ({ code, error }) => {
+    onCrash: (diagnosis) => emit('game-crash', { instanceId, ...diagnosis }),
+    onExit: async ({ code, error, diagnosis }) => {
       const minutes = gameStartedAt ? Math.round((Date.now() - gameStartedAt) / 60000) : 0;
       gameStartedAt = null;
       await instances.markPlayed(instanceId, minutes).catch(() => {});
-      emit('game-state', { state: 'stopped', code, error: error ? error.message : null });
+      emit('game-state', {
+        state: 'stopped',
+        code,
+        error: error ? error.message : null,
+        diagnosis: diagnosis || null
+      });
       if (config.closeLauncherOnPlay) {
         // закрываем лаунчер только после выхода из игры
         app.quit();

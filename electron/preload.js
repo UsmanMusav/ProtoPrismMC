@@ -48,6 +48,11 @@ contextBridge.exposeInMainWorld('protoprism', {
     remove: (id, opts) => invoke('instances:remove', { id, opts }),
     duplicate: (id, name) => invoke('instances:duplicate', { id, name }),
     openFolder: (id) => invoke('instances:openFolder', id),
+    // Иконки: набор пресетов, выбор своей картинки, чтение своей картинки.
+    icons: () => invoke('instances:icons'),
+    setIcon: (id, preset) => invoke('instances:setIcon', { id, preset }),
+    pickIcon: (id) => invoke('instances:pickIcon', id),
+    iconData: (id) => invoke('instances:iconData', id),
     installLoader: (id) => invoke('instances:installLoader', id)
   },
   mods: {
@@ -75,6 +80,8 @@ contextBridge.exposeInMainWorld('protoprism', {
   app: {
     info: () => invoke('app:info'),
     openPath: (target) => invoke('app:openPath', target),
+    // kind: 'report' — отчёт краша, 'log' — журнал игры, 'folder' — папка отчётов.
+    openLog: (kind) => invoke('app:openLog', kind),
     selectFolder: () => invoke('app:selectFolder'),
     selectJava: () => invoke('app:selectJava'),
     openExternal: (url) => invoke('app:openExternal', url)
