@@ -1,0 +1,91 @@
+name: Deploy site (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'src/**'
+      - 'electron/core/mock.js'
+      - 'scripts/preview-server.js'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Собрать статику сайта
+        run: |
+          mkdir -p _site/app/electron/core _site/app/assets
+          # 1) Витрина
+          cp -r site/. _site/
+          # 2) Демо лаунчера: интерфейс + демо-бэкенд вместо Electron
+          cp src/index.html src/styles.css src/renderer.js _site/app/
+          cp electron/core/mock.js _site/app/electron/core/mock.js
+          cp assets/icon.png _site/app/assets/icon.png
+          # В Electron пути были ../assets и ../electron — на Pages кладём рядом.
+          sed -i 's#\.\./assets/#assets/#g; s#\.\./electron/core/#electron/core/#g' _site/app/index.html
+          grep -q 'src="electron/core/mock.js"' _site/app/index.html
+          test -f _site/index.html
+          test -f _site/app/index.html
+          test -f _site/app/electron/core/mock.js
+          echo "Размер сайта:" && du -sh _site
+
+      - name: Зеркало файлов последнего релиза
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p _site/downloads
+          gh release view --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '.assets[].name' > /tmp/assets.txt 2>/dev/null || true
+          count=0
+          if [ -s /tmp/assets.txt ]; then
+            while read -r name; do
+              [ -z "$name" ] && continue
+              echo "Скачиваю $name"
+              gh release download --repo "$GITHUB_REPOSITORY" --pattern "$name" --dir _site/downloads && count=$((count + 1)) || true
+            done < /tmp/assets.txt
+          fi
+          # Зеркало включаем только если файлы реально скачались.
+          if [ "$count" -gt 0 ]; then
+            sed -i 's/data-mirror="off"/data-mirror="on"/' _site/index.html
+            echo "Зеркало включено: $count файлов"
+            ls -lh _site/downloads
+          else
+            echo "Файлов релиза нет — кнопки ведут на GitHub Releases"
+            rmdir _site/downloads 2>/dev/null || true
+          fi
+
+      - uses: actions/configure-pages@v5
+        with:
+          # Если Pages ещё не включён, action попробует включить его сам
+          # (нужны права администратора репозитория).
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

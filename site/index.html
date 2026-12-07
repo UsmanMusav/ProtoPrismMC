@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="ru" data-mirror="off">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data: https:; style-src 'self'; script-src 'self'; connect-src https://api.github.com; frame-src 'self'; base-uri 'none'; form-action 'none';" />
+  <title>ProtoPrismMC — лаунчер Minecraft с Ely.by, Fabric и Forge</title>
+  <meta name="description" content="Бесплатный лаунчер Minecraft: вход через Ely.by, все версии игры, Fabric, Forge, NeoForge, установка модов с Modrinth в один клик. Windows, Linux, macOS." />
+  <meta name="theme-color" content="#0b0d10" />
+  <meta property="og:title" content="ProtoPrismMC — лаунчер Minecraft" />
+  <meta property="og:description" content="Ely.by, все версии, Fabric/Forge, моды в один клик. Скачать для Windows, Linux и macOS." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="assets/icon.png" />
+  <link rel="icon" href="favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" href="assets/icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#download">Перейти к загрузке</a>
+
+  <header class="nav" id="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="#top" aria-label="ProtoPrismMC">
+        <img src="assets/icon.png" alt="" width="34" height="34" />
+        <span class="brand-word"><span class="brand-proto">PROTO</span><span class="brand-prism">PRISM</span><em>MC</em></span>
+      </a>
+      <nav class="nav-links" aria-label="Основная навигация">
+        <a href="#features">Возможности</a>
+        <a href="#demo">Интерфейс</a>
+        <a href="#download">Скачать</a>
+        <a href="#github">GitHub</a>
+        <a href="#install">Установка</a>
+        <a href="#faq">Вопросы</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="btn btn-ghost btn-sm" href="https://github.com/UsmanMusav/ProtoPrismMC" target="_blank" rel="noopener">GitHub</a>
+        <a class="btn btn-primary btn-sm" href="#download" id="nav-download">Скачать</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="glow" aria-hidden="true"></div>
+      <div class="wrap hero-grid">
+        <div class="hero-text">
+          <div class="pill" id="version-pill">
+            <span class="dot"></span>
+            <span id="version-label">Загрузка версии…</span>
+          </div>
+          <h1>Мinecraft запускается<br /><span class="grad">в один клик</span></h1>
+          <p class="lead">
+            ProtoPrismMC ставит любую версию игры, загрузчики Fabric, Forge и NeoForge,
+            вход через <strong>Ely.by</strong> и моды с Modrinth — без ручной возни с Java,
+            библиотеками и аргументами.
+          </p>
+
+          <div class="hero-cta">
+            <a class="btn btn-primary btn-lg" id="main-download" href="#download" data-os="unknown">
+              <span class="btn-ico" aria-hidden="true">↓</span>
+              <span id="main-download-label">Скачать</span>
+            </a>
+            <a class="btn btn-ghost btn-lg" href="#demo">Посмотреть интерфейс</a>
+          </div>
+          <p class="hint" id="os-hint">Определяем вашу систему…</p>
+          <p class="hint hint-warn" id="release-note" hidden></p>
+
+          <ul class="facts">
+            <li><b>0 ₽</b><span>бесплатно, MIT</span></li>
+            <li><b>30+</b><span>версий игры</span></li>
+            <li><b>3</b><span>платформы</span></li>
+            <li><b>~1 мин</b><span>до первого запуска</span></li>
+          </ul>
+        </div>
+
+        <div class="hero-visual">
+          <div class="window" aria-hidden="true">
+            <div class="window-bar">
+              <span class="traffic"></span><span class="traffic"></span><span class="traffic"></span>
+              <span class="window-title">ProtoPrismMC — Главная</span>
+            </div>
+            <img src="assets/hero-screenshot.svg" alt="Интерфейс ProtoPrismMC: главный экран со сборкой и кнопкой «Играть»" width="1280" height="820" />
+            <div class="window-fade"></div>
+            <a class="window-play" href="#demo">
+              <span class="play">▶</span> Открыть живое демо
+            </a>
+          </div>
+          <div class="float-card fc-1">
+            <span class="fc-ico">⚡</span>
+            <div><b>Fabric / Forge</b><small>ставится сам</small></div>
+          </div>
+          <div class="float-card fc-2">
+            <span class="fc-ico">◎</span>
+            <div><b>Ely.by</b><small>2FA и скины</small></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEATURES -->
+    <section class="section" id="features">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="eyebrow">Возможности</p>
+          <h2>Всё, что нужно для игры</h2>
+          <p class="sub">Не просто кнопка «Играть»: лаунчер сам качает клиент, библиотеки, ассеты и Java.</p>
+        </header>
+
+        <div class="cards">
+          <article class="card">
+            <div class="card-ico">◈</div>
+            <h3>Все версии Minecraft</h3>
+            <p>Список прямо из манифеста Mojang: от 1.7.10 до последних релизов и снапшотов. Скачивание с проверкой SHA1 и докачкой.</p>
+          </article>
+          <article class="card">
+            <div class="card-ico">⛏</div>
+            <h3>Fabric, Forge, NeoForge</h3>
+            <p>Выбрали загрузчик — лаунчер поставил его сам. Для Forge не нужен отдельный инсталлятор.</p>
+          </article>
+          <article class="card">
+            <div class="card-ico">◎</div>
+            <h3>Вход через Ely.by</h3>
+            <p>Лицензионная авторизация с поддержкой 2FA, скины и плащи. Пароль не сохраняется, только токен сессии.</p>
+          </article>
+          <article class="card">
+            <div class="card-ico">▤</div>
+            <h3>Отдельные сборки</h3>
+            <p>У каждой сборки своя папка, свои моды и своя память. Ничего не конфликтует между собой.</p>
+          </article>
+          <article class="card">
+            <div class="card-ico">✦</div>
+            <h3>Моды в один клик</h3>
+            <p>Поиск по Modrinth с фильтром по версии игры и загрузчику, автоматическая установка зависимостей.</p>
+          </article>
+          <article class="card">
+            <div class="card-ico">☕</div>
+            <h3>Java не нужна</h3>
+            <p>Если подходящей Java нет, лаунчер скачает официальную сборку Mojang. Или укажите свой путь.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- DEMO -->
+    <section class="section section-demo" id="demo">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="eyebrow">Интерфейс</p>
+          <h2>Посмотрите до установки</h2>
+          <p class="sub">Это настоящий интерфейс лаунчера с демо-данными: можно переключать экраны и искать моды.</p>
+        </header>
+
+        <div class="demo-frame">
+          <div class="window-bar">
+            <span class="traffic"></span><span class="traffic"></span><span class="traffic"></span>
+            <span class="window-title">ProtoPrismMC — демо-режим</span>
+            <a class="demo-open" href="app/" target="_blank" rel="noopener">Открыть на весь экран ↗</a>
+          </div>
+          <iframe src="app/" title="Демо интерфейса ProtoPrismMC" loading="lazy"></iframe>
+        </div>
+        <p class="demo-note">В демо отключены скачивание и запуск игры — только интерфейс.</p>
+      </div>
+    </section>
+
+    <!-- GITHUB -->
+    <section class="section" id="github">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="eyebrow">GitHub</p>
+          <h2>Проект открыт на GitHub</h2>
+          <p class="sub">Исходники, сборки и история версий — всё в одном репозитории. Страница обновляет данные напрямую из GitHub API.</p>
+        </header>
+
+        <div class="repo-card">
+          <div class="repo-head">
+            <div class="repo-title">
+              <span class="repo-ico">◕</span>
+              <div>
+                <a href="https://github.com/UsmanMusav/ProtoPrismMC" target="_blank" rel="noopener">
+                  UsmanMusav/<b>ProtoPrismMC</b>
+                </a>
+                <p id="repo-updated">Загружаем данные репозитория…</p>
+              </div>
+            </div>
+            <a class="btn btn-ghost btn-sm" href="https://github.com/UsmanMusav/ProtoPrismMC" target="_blank" rel="noopener">Открыть репозиторий ↗</a>
+          </div>
+
+          <div class="repo-stats" id="repo-stats">
+            <p class="muted small">Загружаем статистику…</p>
+          </div>
+        </div>
+
+        <div class="releases">
+          <div class="releases-head">
+            <h3>История релизов</h3>
+            <a href="https://github.com/UsmanMusav/ProtoPrismMC/releases" target="_blank" rel="noopener">Все релизы ↗</a>
+          </div>
+          <div id="release-list" class="release-list">
+            <p class="muted">Загружаем релизы…</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DOWNLOAD -->
+    <section class="section" id="download">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="eyebrow">Загрузка</p>
+          <h2>Скачать ProtoPrismMC</h2>
+          <p class="sub" id="download-sub">Файлы берутся из официальных GitHub Releases проекта.</p>
+        </header>
+
+        <div class="downloads" id="downloads">
+          <article class="dl-card" data-os="windows">
+            <div class="dl-head">
+              <span class="dl-ico">🪟</span>
+              <div>
+                <h3>Windows <span class="tag" id="tag-windows">рекомендуется</span></h3>
+                <p>Windows 10/11, 64-bit</p>
+              </div>
+            </div>
+            <a class="btn btn-primary dl-btn" data-dl="windows" href="https://github.com/UsmanMusav/ProtoPrismMC/releases" target="_blank" rel="noopener">
+              Установщик .exe
+            </a>
+            <p class="dl-meta" data-meta="windows">Установка в один клик, ярлык на рабочем столе</p>
+          </article>
+
+          <article class="dl-card" data-os="linux">
+            <div class="dl-head">
+              <span class="dl-ico">🐧</span>
+              <div>
+                <h3>Linux <span class="tag" id="tag-linux">AppImage</span></h3>
+                <p>Ubuntu, Fedora, Arch и другие</p>
+              </div>
+            </div>
+            <div class="dl-actions">
+              <a class="btn btn-primary dl-btn" data-dl="linux-appimage" href="https://github.com/UsmanMusav/ProtoPrismMC/releases" target="_blank" rel="noopener">AppImage</a>
+              <a class="btn btn-ghost dl-btn" data-dl="linux-tar" href="https://github.com/UsmanMusav/ProtoPrismMC/releases" target="_blank" rel="noopener">Портативный .tar.gz</a>
+            </div>
+            <p class="dl-meta" data-meta="linux">chmod +x ProtoPrismMC.AppImage &amp;&amp; ./ProtoPrismMC.AppImage</p>
+          </article>
+
+          <article class="dl-card" data-os="macos">
+            <div class="dl-head">
+              <span class="dl-ico">🍎</span>
+              <div>
+                <h3>macOS <span class="tag">DMG</span></h3>
+                <p>Intel и Apple Silicon</p>
+              </div>
+            </div>
+            <a class="btn btn-primary dl-btn" data-dl="macos" href="https://github.com/UsmanMusav/ProtoPrismMC/releases" target="_blank" rel="noopener">Скачать .dmg</a>
+            <p class="dl-meta" data-meta="macos">Первый запуск: правый клик → «Открыть»</p>
+          </article>
+        </div>
+
+        <p class="download-note">
+          <span aria-hidden="true">↓</span>
+          Прямые ссылки ведут на страницу релизов GitHub — файлы отдаются с CDN GitHub.
+          Если кнопка не работает, откройте <a href="https://github.com/UsmanMusav/ProtoPrismMC/releases" target="_blank" rel="noopener">все сборки проекта</a>.
+        </p>
+
+        <div class="download-foot">
+          <span id="release-info">Проверяем последний релиз…</span>
+          <a href="https://github.com/UsmanMusav/ProtoPrismMC/releases" target="_blank" rel="noopener">Все релизы и исходники →</a>
+        </div>
+
+        <div class="reqs">
+          <div>
+            <h4>Системные требования</h4>
+            <ul>
+              <li><b>ОС:</b> Windows 10+, Linux (glibc 2.31+), macOS 11+</li>
+              <li><b>ОЗУ:</b> 4 ГБ минимум, 8 ГБ рекомендуется для модов</li>
+              <li><b>Диск:</b> ~1 ГБ на версию и ~300 МБ на Java</li>
+              <li><b>Java:</b> не требуется — скачается автоматически</li>
+            </ul>
+          </div>
+          <div>
+            <h4>Что внутри установщика</h4>
+            <ul>
+              <li>Движок установки версий и загрузчиков</li>
+              <li>Аккаунты Ely.by и офлайн-профили</li>
+              <li>Каталог модов Modrinth</li>
+              <li>Обновления через GitHub Releases</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INSTALL -->
+    <section class="section" id="install">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="eyebrow">Установка</p>
+          <h2>Три шага до игры</h2>
+        </header>
+
+        <ol class="steps">
+          <li>
+            <span class="step-num">1</span>
+            <h3>Скачайте установщик</h3>
+            <p>Возьмите файл для своей системы выше. Windows — <code>.exe</code>, Linux — <code>.AppImage</code>, macOS — <code>.dmg</code>.</p>
+          </li>
+          <li>
+            <span class="step-num">2</span>
+            <h3>Запустите и войдите</h3>
+            <p>Войдите через Ely.by или создайте офлайн-профиль, если играете только в одиночке.</p>
+          </li>
+          <li>
+            <span class="step-num">3</span>
+            <h3>Создайте сборку</h3>
+            <p>Выберите версию и загрузчик, нажмите «Играть». Клиент, библиотеки и Java скачаются сами.</p>
+          </li>
+        </ol>
+
+        <div class="source-box">
+          <div>
+            <h3>Собрать из исходников</h3>
+            <p>Нужен Node.js 20+. Клонируйте репозиторий и запустите лаунчер или сборку установщика.</p>
+            <pre><code>git clone https://github.com/UsmanMusav/ProtoPrismMC
+cd ProtoPrismMC
+npm ci
+npm start          # запуск
+npm run dist:win   # установщик Windows</code></pre>
+          </div>
+          <a class="btn btn-ghost" href="https://github.com/UsmanMusav/ProtoPrismMC" target="_blank" rel="noopener">Открыть репозиторий ↗</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section" id="faq">
+      <div class="wrap wrap-narrow">
+        <header class="section-head">
+          <p class="eyebrow">Вопросы</p>
+          <h2>Частые вопросы</h2>
+        </header>
+
+        <details class="faq" open>
+          <summary>«Создаю сборку» долго не заканчивается. Что делать?</summary>
+          <p>Лаунчер ждёт ответа максимум 20 секунд на каждый запрос и не может висеть бесконечно. Если вы видите сообщение «Сервер не ответил за 20 с» — значит, Fabric, Forge или Mojang недоступны из вашей сети: включите VPN или смените DNS (например, на 1.1.1.1) и нажмите «Повторить». Подробности всегда смотрите в журнале внизу окна.</p>
+        </details>
+        <details class="faq">
+          <summary>Это бесплатно?</summary>
+          <p>Да. Лаунчер распространяется по лицензии MIT и не требует подписки. Нужен только аккаунт Minecraft или Ely.by для игры на серверах.</p>
+        </details>
+        <details class="faq">
+          <summary>Нужна ли установленная Java?</summary>
+          <p>Нет. Лаунчер сам подберёт и скачает официальную сборку Java нужной версии (8, 17 или 21 — в зависимости от версии Minecraft). В настройках можно указать свой путь.</p>
+        </details>
+        <details class="faq">
+          <summary>Можно ли играть без лицензии?</summary>
+          <p>Да, есть офлайн-профиль — он подходит для одиночной игры и серверов с <code>online-mode=false</code>. Для серверов Ely.by нужен аккаунт Ely.by.</p>
+        </details>
+        <details class="faq">
+          <summary>Куда сохраняются пароли?</summary>
+          <p>Никуда. Пароль отправляется только на сервер авторизации и не пишется на диск. Сохраняется лишь токен сессии, который обновляется автоматически.</p>
+        </details>
+        <details class="faq">
+          <summary>Почему Windows предупреждает об неизвестном издателе?</summary>
+          <p>Сборки не подписаны платным сертификатом кода. Нажмите «Подробнее» → «Выполнить в любом случае». Скачивайте файлы только со страницы GitHub Releases.</p>
+        </details>
+        <details class="faq">
+          <summary>Есть ли поддержка модпаков?</summary>
+          <p>Сейчас можно ставить отдельные моды и зависимости из Modrinth. Установка <code>.mrpack</code> и CurseForge-модпаков — в планах.</p>
+        </details>
+        <details class="faq">
+          <summary>Как удалить лаунчер?</summary>
+          <p>Windows: «Параметры → Приложения» или установщик → «Удалить». Linux: удалите AppImage. macOS: переместите приложение в Корзину. Ваши сборки и миры лежат в папке данных лаунчера.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="cta">
+      <div class="wrap cta-inner">
+        <div>
+          <h2>Готовы играть?</h2>
+          <p id="cta-sub">Скачайте ProtoPrismMC и создайте первую сборку за минуту.</p>
+        </div>
+        <a class="btn btn-primary btn-lg" id="cta-download" href="#download">Скачать лаунчер</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div class="footer-brand">
+        <img src="assets/icon.png" alt="" width="28" height="28" />
+        <div>
+          <b>ProtoPrismMC</b>
+          <p>Неофициальный лаунчер. Minecraft — торговая марка Mojang Studios.</p>
+          <p class="footer-note">Данные о релизах и статистика загружаются из публичного GitHub API. Сайт не собирает аналитику.</p>
+        </div>
+      </div>
+      <nav class="footer-links" aria-label="Ссылки">
+        <a href="https://github.com/UsmanMusav/ProtoPrismMC" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/UsmanMusav/ProtoPrismMC/releases" target="_blank" rel="noopener">Релизы</a>
+        <a href="https://ely.by" target="_blank" rel="noopener">Ely.by</a>
+        <a href="https://modrinth.com" target="_blank" rel="noopener">Modrinth</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="site.js"></script>
+</body>
+</html>

@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' https: data:; connect-src 'self' https:; style-src 'self' 'unsafe-inline'; script-src 'self';" />
+  <title>ProtoPrismMC</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-glow"></div>
+
+  <div id="app">
+    <!-- Сайдбар -->
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="../assets/icon.png" alt="" class="brand-logo" />
+        <div>
+          <div>
+            <div class="brand-name">ProtoPrismMC</div>
+            <div class="brand-sub">Minecraft <span id="app-version">2.1.0</span></div>
+          </div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-page="home">Играть</button>
+        <button class="nav-item" data-page="content">Сборка</button>
+        <button class="nav-item" data-page="settings">Настройки</button>
+      </nav>
+
+      <button class="account-widget" id="sidebar-switch" title="Открыть аккаунт">
+        <div class="avatar" id="sidebar-avatar">?</div>
+        <div class="account-meta">
+          <div class="account-name" id="sidebar-name">Войти в аккаунт</div>
+          <div class="account-type" id="sidebar-type">Ely.by или офлайн</div>
+        </div>
+        <span class="widget-arrow">›</span>
+      </button>
+    </aside>
+
+    <!-- Контент -->
+    <main class="content">
+      <!-- ИГРАТЬ -->
+      <section class="page active" id="page-home">
+        <header class="page-head">
+          <div>
+            <h1>Играть</h1>
+            <p class="muted" id="home-subtitle">Выберите сборку и нажмите «Играть»</p>
+          </div>
+          <button class="btn primary" id="btn-new-instance">Новая сборка</button>
+        </header>
+
+        <div class="home-layout">
+          <!-- Список сборок -->
+          <div class="home-list">
+            <div class="home-list-head">
+              <h2 class="section-title">Мои сборки</h2>
+              <span class="muted small" id="instance-count"></span>
+            </div>
+            <div class="instance-grid" id="instance-grid"></div>
+          </div>
+
+          <!-- Панель выбранной сборки -->
+          <aside class="detail-panel" id="active-panel">
+            <div class="detail-head">
+              <div class="detail-icon-slot" id="active-instance-icon"><div class="detail-icon" id="active-instance-letter">?</div></div>
+              <div class="detail-title">
+                <div class="play-label">Выбранная сборка</div>
+                <h2 id="active-instance-name">Сборок пока нет</h2>
+              </div>
+            </div>
+
+            <div class="chips" id="active-instance-chips"></div>
+
+            <div class="detail-props">
+              <div class="prop">
+                <span class="prop-label">Версия</span>
+                <span class="prop-value" id="active-version">—</span>
+              </div>
+              <div class="prop">
+                <span class="prop-label">Загрузчик</span>
+                <span class="prop-value" id="active-loader">—</span>
+              </div>
+              <div class="prop">
+                <span class="prop-label">Контент</span>
+                <span class="prop-value" id="active-content">—</span>
+              </div>
+              <div class="prop">
+                <span class="prop-label">Последний запуск</span>
+                <span class="prop-value" id="active-last-played">—</span>
+              </div>
+              <div class="prop">
+                <span class="prop-label">Игровое время</span>
+                <span class="prop-value" id="active-playtime">—</span>
+              </div>
+            </div>
+
+            <div class="detail-actions">
+              <button class="btn play" id="btn-play"><span class="play-ico">▶</span><span id="btn-play-text">ИГРАТЬ</span></button>
+              <button class="btn ghost" id="btn-open-folder" hidden>Папка сборки</button>
+              <button class="btn ghost" id="btn-kill" hidden>Остановить игру</button>
+            </div>
+
+            <div class="progress" id="progress-wrap" hidden>
+              <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+              <div class="progress-text" id="progress-text">0%</div>
+            </div>
+            <span class="launch-status" id="launch-status">Выберите сборку</span>
+
+            <!-- Диагностика падения: заполняется, только когда игра упала. -->
+            <div class="crash-card" id="crash-card" hidden>
+              <div class="crash-head">
+                <span class="crash-mark">!</span>
+                <h3 id="crash-title">Игра упала</h3>
+                <button class="crash-close" id="btn-crash-close" title="Скрыть">×</button>
+              </div>
+              <p class="crash-reason" id="crash-reason"></p>
+              <p class="crash-fix" id="crash-fix"></p>
+              <div class="crash-extra" id="crash-extra" hidden></div>
+              <!-- Свежая выдержка из отчёта краша: когда ни одно правило не
+                   совпало, это единственный видимый след причины. -->
+              <details id="crash-excerpt-wrap" class="crash-excerpt" hidden>
+                <summary>Что записано в отчёте краша</summary>
+                <pre id="crash-excerpt" class="log-preview"></pre>
+              </details>
+              <div class="crash-actions">
+                <button class="btn ghost" id="btn-crash-report" hidden>Открыть отчёт</button>
+                <button class="btn ghost" id="btn-crash-log">Журнал игры</button>
+                <button class="btn ghost" id="btn-crash-retry">Запустить снова</button>
+              </div>
+            </div>
+
+            <div class="detail-links">
+              <button class="link" id="btn-active-mods">Моды и ресурспаки</button>
+              <button class="link" id="btn-active-edit">Настройки сборки</button>
+              <button class="link" id="btn-active-duplicate">Дублировать</button>
+              <button class="link danger" id="btn-active-delete">Удалить</button>
+            </div>
+          </aside>
+        </div>
+
+        <details class="log-block" id="log-card">
+          <summary>Журнал запуска</summary>
+          <div class="log-head">
+            <button class="link" id="btn-clear-log">очистить</button>
+          </div>
+          <pre class="console" id="console"></pre>
+        </details>
+      </section>
+
+      <!-- СБОРКА: моды, ресурспаки, шейдеры -->
+      <section class="page" id="page-content">
+        <header class="page-head">
+          <div>
+            <h1>Сборка</h1>
+            <p class="muted" id="content-instance-sub">Выберите сборку</p>
+          </div>
+          <select id="content-instance" class="select instance-select"></select>
+        </header>
+
+        <div class="instance-shell">
+          <nav class="instance-nav">
+            <button class="instance-nav-item active" data-kind="mod">
+              <span>Моды</span><span class="count" id="count-mod">0</span>
+            </button>
+            <button class="instance-nav-item" data-kind="resourcepack">
+              <span>Ресурспаки</span><span class="count" id="count-resourcepack">0</span>
+            </button>
+            <button class="instance-nav-item" data-kind="shader">
+              <span>Шейдеры</span><span class="count" id="count-shader">0</span>
+            </button>
+            <div class="instance-nav-sep"></div>
+            <button class="instance-nav-item ghost-link" id="btn-content-folder">Открыть папку</button>
+            <button class="instance-nav-item ghost-link" id="btn-content-edit">Настройки сборки</button>
+          </nav>
+
+          <div class="instance-main">
+            <div class="content-head">
+              <div class="content-title" id="content-title">Моды</div>
+              <div class="content-actions">
+                <button class="btn ghost" id="btn-content-add-file">Добавить файл</button>
+                <button class="btn primary" id="btn-content-find">Найти в Modrinth</button>
+              </div>
+            </div>
+
+            <p class="muted small mods-hint" id="mods-hint" hidden></p>
+
+            <div class="file-table">
+              <div class="file-table-head">
+                <span class="col-on"></span>
+                <span class="col-name">Название</span>
+                <span class="col-size">Размер</span>
+                <span class="col-actions"></span>
+              </div>
+              <div id="installed-list" class="file-rows"></div>
+            </div>
+            <p class="muted small files-empty" id="files-empty" hidden></p>
+
+            <div class="browse" id="browse" hidden>
+              <div class="browse-head">
+                <input type="text" id="content-query" class="input" placeholder="Название проекта, например: sodium, faithful, complementary" />
+                <select id="content-source" class="select">
+                  <option value="modrinth">Modrinth</option>
+                  <option value="curseforge">CurseForge</option>
+                </select>
+                <button class="btn primary" id="btn-browse-search">Искать</button>
+                <button class="link" id="btn-browse-close">закрыть</button>
+              </div>
+              <div class="browse-results" id="browse-results">
+                <div class="empty">Введите запрос и нажмите «Искать».</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- АККАУНТ -->
+      <section class="page" id="page-account">
+        <header class="page-head">
+          <div>
+            <h1>Аккаунт</h1>
+            <p class="muted">Вход через Ely.by или офлайн-профиль</p>
+          </div>
+        </header>
+
+        <div class="account-layout">
+          <div class="card">
+            <div class="card-head"><h3>Добавить аккаунт</h3></div>
+            <div class="tabs" id="auth-tabs">
+              <button class="tab active" data-mode="elyby">Ely.by</button>
+              <button class="tab" data-mode="offline">Офлайн</button>
+            </div>
+
+            <form id="login-form" class="form">
+              <div id="auth-server-row" hidden>
+                <label class="field-label">Адрес authlib-injector сервера</label>
+                <input class="input" id="auth-server-url" placeholder="https://auth.example.com" />
+              </div>
+              <label class="field-label" id="username-label">Логин или e-mail</label>
+              <input class="input" id="login-username" autocomplete="username" placeholder="Введите логин или e-mail" />
+              <div id="password-row">
+                <label class="field-label">Пароль</label>
+                <input class="input" id="login-password" type="password" autocomplete="current-password" placeholder="Пароль от Ely.by" />
+              </div>
+              <div id="otp-row" hidden>
+                <label class="field-label">Код двухфакторной авторизации</label>
+                <input class="input" id="login-otp" inputmode="numeric" placeholder="6 цифр из приложения" />
+              </div>
+              <button class="btn primary full" type="submit" id="btn-login">Войти</button>
+              <div class="form-error" id="login-error"></div>
+              <div class="muted small" id="auth-hint">
+                Нет аккаунта? <a href="https://ely.by/register" target="_blank" rel="noopener">Зарегистрируйтесь на Ely.by</a>. Пароль не сохраняется — только токен сессии.
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>Сохранённые аккаунты</h3></div>
+            <div id="accounts-list" class="accounts-list"></div>
+            <div class="muted small">Токены обновляются автоматически перед запуском игры.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- НАСТРОЙКИ -->
+      <section class="page" id="page-settings">
+        <header class="page-head">
+          <div>
+            <h1>Настройки</h1>
+            <p class="muted">Память, Java и папка лаунчера</p>
+          </div>
+          <button class="btn primary" id="btn-save-settings">Сохранить</button>
+        </header>
+
+        <div class="card settings-card">
+          <div class="settings-group">Игра</div>
+
+          <div class="settings-row">
+            <div>
+              <div class="settings-title">Оперативная память</div>
+              <div class="muted small" id="memory-hint"></div>
+            </div>
+            <div class="row tight">
+              <input class="input mem-input" id="set-mem-min" placeholder="1G" aria-label="Минимум ОЗУ" />
+              <span class="muted">—</span>
+              <input class="input mem-input" id="set-mem-max" placeholder="4G" aria-label="Максимум ОЗУ" />
+            </div>
+          </div>
+
+          <div class="settings-row">
+            <div>
+              <div class="settings-title">Снапшоты</div>
+              <div class="muted small">Показывать тестовые версии Minecraft в списке</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="set-snapshots" /><span class="slider"></span></label>
+          </div>
+
+          <div class="settings-row">
+            <div>
+              <div class="settings-title">Закрывать лаунчер после запуска</div>
+              <div class="muted small">Игра стартует — окно лаунчера закрывается и не занимает память</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="set-close-on-play" /><span class="slider"></span></label>
+          </div>
+        </div>
+
+        <div class="card settings-card">
+          <div class="settings-group">Java</div>
+
+          <div class="settings-row">
+            <div>
+              <div class="settings-title">Где установлена Java</div>
+              <div class="muted small">Пусто — лаунчер скачает нужную версию сам; «Авто» возвращает это поведение</div>
+            </div>
+            <div class="row">
+              <input class="input" id="set-java-path" placeholder="Автоматически" />
+              <button class="btn ghost" id="btn-select-java">Выбрать</button>
+              <button class="btn ghost" id="btn-java-auto">Авто</button>
+            </div>
+          </div>
+
+          <div class="settings-row">
+            <div>
+              <div class="settings-title">Дополнительные JVM-аргументы</div>
+              <div class="muted small">Только если знаете, зачем — например -XX:+UseG1GC</div>
+            </div>
+            <input class="input" id="set-jvm-args" placeholder="-XX:+UseG1GC" />
+          </div>
+        </div>
+
+        <div class="card settings-card">
+          <div class="settings-group">Моды</div>
+
+          <div class="settings-row">
+            <div>
+              <div class="settings-title">CurseForge API-ключ</div>
+              <div class="muted small">Без него поиск идёт только по Modrinth. Ключ бесплатный —
+                <a href="https://console.curseforge.com" id="link-curseforge" target="_blank" rel="noopener">получить на console.curseforge.com</a>
+              </div>
+            </div>
+            <input class="input" id="set-curseforge" placeholder="API-ключ" />
+          </div>
+        </div>
+
+        <div class="card settings-card">
+          <div class="settings-group">Приложение</div>
+
+          <div class="settings-row">
+            <div>
+              <div class="settings-title">Папка лаунчера</div>
+              <code class="small muted" id="root-dir">—</code>
+            </div>
+            <button class="btn ghost" id="btn-open-root">Открыть</button>
+          </div>
+
+          <div class="settings-row">
+            <div>
+              <div class="settings-title">О приложении</div>
+              <div class="muted small">
+                ProtoPrismMC <b id="about-version">—</b> · Electron <b id="about-electron">—</b> ·
+                Node <b id="about-node">—</b> · процессор <b id="about-cpu">—</b>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Модальное окно создания сборки -->
+  <div class="modal-backdrop" id="modal-create" hidden>
+    <div class="modal">
+      <h2>Новая сборка</h2>
+      <label class="field-label">Версия Minecraft</label>
+      <select class="select" id="create-version"></select>
+      <label class="field-label">Загрузчик модов</label>
+      <select class="select" id="create-loader">
+        <option value="vanilla">Vanilla — без модов</option>
+        <option value="fabric">Fabric</option>
+        <option value="forge">Forge</option>
+        <option value="neoforge">NeoForge</option>
+      </select>
+      <label class="field-label">Версия загрузчика</label>
+      <select class="select" id="create-loader-version"><option value="">Последняя стабильная</option></select>
+      <label class="field-label">Название</label>
+      <input class="input" id="create-name" placeholder="Например: Фабрика модов" />
+      <div class="form-error" id="create-error"></div>
+      <div class="create-status" id="create-status" hidden>
+        <div class="spinner" aria-hidden="true"></div>
+        <div class="create-status-text">
+          <span id="create-status-text">Создаю сборку…</span>
+          <small id="create-status-hint">Это может занять до минуты</small>
+        </div>
+        <span class="create-timer" id="create-timer">0 с</span>
+      </div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="btn-create-cancel">Отмена</button>
+        <button class="btn primary" id="btn-create-ok">Создать</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно настроек сборки -->
+  <div class="modal-backdrop" id="modal-edit" hidden>
+    <div class="modal">
+      <h2>Настройки сборки</h2>
+      <label class="field-label">Название</label>
+      <input class="input" id="edit-name" placeholder="Название сборки" />
+      <label class="field-label">Иконка</label>
+      <div class="icon-picker">
+        <div class="icon-grid" id="icon-grid"></div>
+        <button class="btn ghost icon-custom" id="btn-icon-custom">Своя картинка…</button>
+      </div>
+      <label class="field-label">Максимум ОЗУ</label>
+      <select class="select" id="edit-memory">
+        <option>2G</option><option>3G</option><option>4G</option><option>6G</option><option>8G</option><option>10G</option><option>12G</option>
+      </select>
+      <p class="muted small edits-hint" id="edit-hint"></p>
+      <button class="link edit-reinstall" id="btn-edit-reinstall">Переустановить загрузчик</button>
+      <div class="form-error" id="edit-error"></div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="btn-edit-cancel">Отмена</button>
+        <button class="btn primary" id="btn-edit-save">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" id="file-picker" hidden accept=".jar,.zip" />
+
+  <div class="toast" id="toast" hidden></div>
+
+  <!-- В браузерном предпросмотре этот файл создаёт демо-бэкенд window.protoprism;
+       в Electron он безвреден (мост уже приходит из preload.js). -->
+  <script src="../electron/core/preset-icons.js"></script>
+  <script src="../electron/core/mock.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>
